@@ -1,0 +1,293 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\AuditLog;
+use App\Models\Court;
+use App\Models\OpenPlayGame;
+use App\Models\OpenPlayPlayer;
+use App\Models\OpenPlaySession;
+use App\Models\Setting;
+use App\Services\Availability;
+use Carbon\Carbon;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+
+class OpenPlayController extends Controller
+{
+    /**
+     * List of open play sessions.
+     */
+    public function index(Request $request, Availability $availability): View
+    {
+        $date = $request->filled('date')
+            ? Carbon::parse((string) $request->input('date'))->startOfDay()
+            : today();
+
+        $sessions = OpenPlaySession::query()
+            ->whereDate('session_date', $date)
+            ->with(['courts', 'players'])
+            ->orderBy('start_hour')
+            ->get();
+
+        return view('open-play.index', [
+            'date' => $date,
+            'sessions' => $sessions,
+            'courts' => $availability->courts(),
+            'setting' => $availability->setting(),
+            'days' => collect(range(0, 6))->map(fn (int $offset) => today()->addDays($offset)),
+        ]);
+    }
+
+    /**
+     * Start a new open play session.
+     */
+    public function store(Request $request, Availability $availability): RedirectResponse
+    {
+        $data = $request->validate([
+            'date' => ['required', 'date', 'after_or_equal:today'],
+            'start_hour' => ['required', 'integer', 'min:0', 'max:23'],
+            'hours' => ['required', 'integer', 'min:1', 'max:12'],
+            'courts' => ['required', 'array', 'min:1'],
+            'courts.*' => ['integer', 'exists:courts,id'],
+            'fee' => ['required', 'numeric', 'min:0', 'max:100000'],
+            'max_players' => ['required', 'integer', 'min:4', 'max:100'],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $date = Carbon::parse($data['date'])->startOfDay();
+        $startHour = (int) $data['start_hour'];
+        $hours = (int) $data['hours'];
+
+        // The courts must be free for the whole session.
+        foreach ($data['courts'] as $courtId) {
+            if (! $availability->isFree((int) $courtId, $date, $startHour, $hours)) {
+                return back()
+                    ->withInput()
+                    ->withErrors(['courts' => 'Court '.$courtId.' is not free for that time.']);
+            }
+        }
+
+        $session = OpenPlaySession::create([
+            'session_date' => $date->toDateString(),
+            'start_hour' => $startHour,
+            'hours' => $hours,
+            'fee' => round((float) $data['fee'], 2),
+            'max_players' => (int) $data['max_players'],
+            'status' => 'open',
+            'notes' => $data['notes'] ?? null,
+            'created_by' => $request->user()->id,
+        ]);
+
+        $session->courts()->sync($data['courts']);
+
+        AuditLog::record('openplay.started', $session, [
+            'date' => $session->session_date->toDateString(),
+            'start_hour' => $session->start_hour,
+            'hours' => $session->hours,
+            'courts' => $data['courts'],
+            'fee' => (float) $session->fee,
+        ]);
+
+        return redirect()
+            ->route('open-play.show', $session)
+            ->with('status', 'Open play session started.');
+    }
+
+    /**
+     * One session: the queue, the games, the players.
+     */
+    public function show(OpenPlaySession $session): View
+    {
+        $session->load(['courts', 'players', 'games.players', 'games.court']);
+
+        $activeGamePlayerIds = $session->games
+            ->whereNull('ended_at')
+            ->flatMap(fn (OpenPlayGame $game) => $game->players->pluck('id'))
+            ->all();
+
+        $queuedPlayers = $session->players
+            ->whereNotIn('id', $activeGamePlayerIds)
+            ->sortBy('queue_position')
+            ->values();
+
+        return view('open-play.show', [
+            'session' => $session,
+            'queuedPlayers' => $queuedPlayers,
+            'activeGames' => $session->games->whereNull('ended_at')->values(),
+            'finishedGames' => $session->games->whereNotNull('ended_at')->values(),
+            'fee' => (float) $session->fee,
+        ]);
+    }
+
+    /**
+     * Add a player to the line.
+     */
+    public function addPlayer(Request $request, OpenPlaySession $session): RedirectResponse
+    {
+        if ($session->status !== 'open') {
+            return back()->withErrors(['player' => 'This session is closed.']);
+        }
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'mobile' => ['nullable', 'string', 'max:20'],
+            'email' => ['nullable', 'email', 'max:150'],
+        ]);
+
+        if ($session->players()->count() >= $session->max_players) {
+            return back()->withErrors(['player' => 'The session is full.']);
+        }
+
+        $nextPosition = ((int) $session->players()->max('queue_position')) + 1;
+
+        $player = OpenPlayPlayer::create([
+            'open_play_session_id' => $session->id,
+            'name' => $data['name'],
+            'mobile' => $data['mobile'] ?? null,
+            'email' => $data['email'] ?? null,
+            'source' => 'walkin',
+            'status' => 'pending',
+            'amount' => $session->fee,
+            'queue_position' => $nextPosition,
+        ]);
+
+        AuditLog::record('openplay.player_added', $player, [
+            'session_id' => $session->id,
+            'name' => $player->name,
+            'position' => $player->queue_position,
+        ]);
+
+        return back()->with('status', $player->name.' added to the line.');
+    }
+
+    /**
+     * Start a game with the first 4 players in the line.
+     */
+    public function startGame(Request $request, OpenPlaySession $session): RedirectResponse
+    {
+        if ($session->status !== 'open') {
+            return back()->withErrors(['game' => 'This session is closed.']);
+        }
+
+        $activeGamePlayerIds = $session->games()
+            ->whereNull('ended_at')
+            ->with('players')
+            ->get()
+            ->flatMap(fn (OpenPlayGame $game) => $game->players->pluck('id'))
+            ->all();
+
+        $queued = $session->players()
+            ->whereNotIn('id', $activeGamePlayerIds)
+            ->orderBy('queue_position')
+            ->limit(4)
+            ->get();
+
+        if ($queued->count() < 4) {
+            return back()->withErrors(['game' => 'You need 4 players in the line to start a game.']);
+        }
+
+        $freeCourt = $session->courts()
+            ->whereNotIn('id', $session->games()->whereNull('ended_at')->pluck('court_id'))
+            ->first();
+
+        if (! $freeCourt) {
+            return back()->withErrors(['game' => 'No free court for this session.']);
+        }
+
+        $game = OpenPlayGame::create([
+            'open_play_session_id' => $session->id,
+            'court_id' => $freeCourt->id,
+            'started_at' => now(),
+        ]);
+
+        $game->players()->attach($queued->pluck('id'));
+
+        AuditLog::record('openplay.game_started', $game, [
+            'session_id' => $session->id,
+            'court_id' => $freeCourt->id,
+            'players' => $queued->pluck('name')->all(),
+        ]);
+
+        return back()->with('status', 'Game started on '.$freeCourt->name.'.');
+    }
+
+    /**
+     * End a game: the 4 players go to the back of the line.
+     */
+    public function endGame(Request $request, OpenPlaySession $session, OpenPlayGame $game): RedirectResponse
+    {
+        if ($game->ended_at !== null) {
+            return back()->withErrors(['game' => 'This game already ended.']);
+        }
+
+        $game->load('players');
+        $game->update(['ended_at' => now()]);
+
+        $maxPosition = (int) $session->players()->max('queue_position');
+
+        foreach ($game->players as $index => $player) {
+            $player->update([
+                'queue_position' => $maxPosition + $index + 1,
+                'games_played' => $player->games_played + 1,
+            ]);
+        }
+
+        AuditLog::record('openplay.game_ended', $game, [
+            'session_id' => $session->id,
+            'court_id' => $game->court_id,
+            'players' => $game->players->pluck('name')->all(),
+        ]);
+
+        return back()->with('status', 'Game ended. The 4 players go to the back of the line.');
+    }
+
+    /**
+     * Charge one player's fee through the POS.
+     */
+    public function chargePlayer(Request $request, OpenPlaySession $session, OpenPlayPlayer $player): RedirectResponse
+    {
+        if ($player->open_play_session_id !== $session->id) {
+            abort(404);
+        }
+
+        $cart = session('pos_cart', []);
+        $cart[] = [
+            'kind' => 'open_play_fee',
+            'item_id' => null,
+            'booking_id' => null,
+            'player_id' => $player->id,
+            'description' => 'Open play · '.$player->name.' · '.$session->session_date->format('j M'),
+            'quantity' => 1,
+            'unit_price' => (float) $session->fee,
+        ];
+        session(['pos_cart' => $cart]);
+
+        return redirect()
+            ->route('pos.index')
+            ->with('status', $player->name.' fee is in the cart.');
+    }
+
+    /**
+     * Close the session.
+     */
+    public function close(Request $request, OpenPlaySession $session): RedirectResponse
+    {
+        if ($session->status !== 'open') {
+            return back()->withErrors(['session' => 'This session is already closed.']);
+        }
+
+        $session->update(['status' => 'cancelled' === $request->input('status') ? 'cancelled' : 'closed']);
+
+        AuditLog::record('openplay.closed', $session, [
+            'session_id' => $session->id,
+            'status' => $session->status,
+        ]);
+
+        return redirect()
+            ->route('open-play.index', ['date' => $session->session_date->toDateString()])
+            ->with('status', 'Session closed.');
+    }
+}

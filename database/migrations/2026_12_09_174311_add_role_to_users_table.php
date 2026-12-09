@@ -14,12 +14,17 @@ return new class extends Migration
             $table->boolean('is_active')->default(true)->after('role');
         });
 
-        DB::statement("ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('owner', 'manager', 'onsite_manager'))");
+        // SQLite (used by the tests) does not support ADD CONSTRAINT on a table.
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement("ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('owner', 'manager', 'onsite_manager'))");
+        }
     }
 
     public function down(): void
     {
-        DB::statement('ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check');
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement('ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check');
+        }
 
         Schema::table('users', function (Blueprint $table) {
             $table->dropColumn(['role', 'is_active']);

@@ -1,0 +1,63 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\AuditLog;
+use App\Models\Court;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+
+class CourtController extends Controller
+{
+    public function index(): View
+    {
+        return view('courts-manage.index', [
+            'courts' => Court::query()->orderBy('sort_order')->orderBy('id')->get(),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:50'],
+            'sort_order' => ['nullable', 'integer', 'min:0', 'max:100'],
+            'is_active' => ['nullable', 'boolean'],
+        ]);
+
+        $court = Court::create([
+            'name' => $data['name'],
+            'sort_order' => (int) ($data['sort_order'] ?? 0),
+            'is_active' => (bool) ($data['is_active'] ?? true),
+        ]);
+
+        AuditLog::record('court.created', $court, [
+            'name' => $court->name,
+            'is_active' => $court->is_active,
+        ]);
+
+        return back()->with('status', 'Court '.$court->name.' added.');
+    }
+
+    public function update(Request $request, Court $court): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:50'],
+            'sort_order' => ['nullable', 'integer', 'min:0', 'max:100'],
+            'is_active' => ['nullable', 'boolean'],
+        ]);
+
+        $court->update([
+            'name' => $data['name'],
+            'sort_order' => (int) ($data['sort_order'] ?? $court->sort_order),
+            'is_active' => (bool) ($data['is_active'] ?? false),
+        ]);
+
+        AuditLog::record('court.updated', $court, [
+            'name' => $court->name,
+            'is_active' => $court->is_active,
+        ]);
+
+        return back()->with('status', $court->name.' updated.');
+    }
+}

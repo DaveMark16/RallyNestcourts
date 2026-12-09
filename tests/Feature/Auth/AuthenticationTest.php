@@ -17,7 +17,8 @@ test('users can authenticate using the login screen', function () {
     ]);
 
     $this->assertAuthenticated();
-    $response->assertRedirect(route('dashboard', absolute: false));
+    // The factory user is an onsite manager, so the login lands on the court grid.
+    $response->assertRedirect(route('courts.index', absolute: false));
 });
 
 test('users can not authenticate with invalid password', function () {

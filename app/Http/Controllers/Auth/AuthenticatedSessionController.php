@@ -28,6 +28,11 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerate();
 
+        // The onsite manager starts on the court grid, the owners on the dashboard.
+        if ($request->user()->role === 'onsite_manager') {
+            return redirect()->intended(route('courts.index', absolute: false));
+        }
+
         return redirect()->intended(route('dashboard', absolute: false));
     }
 

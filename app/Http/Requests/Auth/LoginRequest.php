@@ -50,6 +50,16 @@ class LoginRequest extends FormRequest
             ]);
         }
 
+        // A deactivated account keeps its password but cannot sign in.
+        if (! Auth::user()->is_active) {
+            Auth::guard('web')->logout();
+            RateLimiter::hit($this->throttleKey());
+
+            throw ValidationException::withMessages([
+                'email' => __('This account is not active. Ask the owner to turn it back on.'),
+            ]);
+        }
+
         RateLimiter::clear($this->throttleKey());
     }
 

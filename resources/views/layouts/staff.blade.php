@@ -1,0 +1,99 @@
+@php
+    $user = auth()->user();
+    $roleLabels = [
+        'owner' => 'Owner',
+        'manager' => 'Manager',
+        'onsite_manager' => 'Onsite manager',
+    ];
+    $roleLabel = $roleLabels[$user->role] ?? 'Staff';
+    $pendingReschedules = in_array($user->role, ['owner', 'manager'], true)
+        ? \App\Models\RescheduleRequest::query()->pending()->count()
+        : 0;
+    $nav = array_values(array_filter([
+        ['label' => 'Dashboard', 'route' => 'dashboard', 'roles' => ['owner', 'manager']],
+        ['label' => "Today's courts", 'route' => 'courts.index', 'roles' => ['owner', 'manager', 'onsite_manager']],
+        ['label' => 'Open play', 'route' => 'open-play.index', 'roles' => ['owner', 'manager', 'onsite_manager']],
+        ['label' => 'Reschedule requests', 'route' => 'reschedules.index', 'roles' => ['owner', 'manager'], 'badge' => $pendingReschedules],
+        ['label' => 'POS', 'route' => 'pos.index', 'roles' => ['owner', 'manager', 'onsite_manager']],
+        ['label' => 'Inventory', 'route' => 'inventory.index', 'roles' => ['owner', 'manager', 'onsite_manager']],
+        ['label' => 'Sales report', 'route' => 'reports.sales', 'roles' => ['owner', 'manager']],
+        ['label' => 'Supply report', 'route' => 'reports.supplies', 'roles' => ['owner', 'manager']],
+        ['label' => 'Audit log', 'route' => 'audit.index', 'roles' => ['owner', 'manager']],
+        ['label' => 'Settings', 'route' => 'settings.index', 'roles' => ['owner']],
+        ['label' => 'Staff accounts', 'route' => 'staff-accounts.index', 'roles' => ['owner']],
+        ['label' => 'Courts', 'route' => 'courts-manage.index', 'roles' => ['owner']],
+    ], fn (array $item) => in_array($user->role, $item['roles'], true)));
+@endphp
+<!DOCTYPE html>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>{{ $title ?? 'RallyNest Courts' }} · RallyNest Courts</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet">
+
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+</head>
+<body class="rn-body">
+    <header class="rn-top">
+        <a href="{{ $user->role === 'onsite_manager' ? route('courts.index') : route('dashboard') }}" aria-label="RallyNest Courts home">
+            <img class="rn-top-mark" src="{{ asset('images/rallynest-mark.jpg') }}" alt="RallyNest Courts">
+        </a>
+        <b>RallyNest Courts</b>
+        <span class="rn-top-sub">{{ $roleLabel }}</span>
+
+        <div class="rn-top-right">
+            <span>{{ $user->name }}</span>
+            <form method="POST" action="{{ route('logout') }}">
+                @csrf
+                <button type="submit" class="rn-btn sm">Sign out</button>
+            </form>
+        </div>
+    </header>
+
+    <div class="rn-staff">
+        <aside class="rn-side">
+            <div class="rn-brand">
+                <img src="{{ asset('images/rallynest-mark.jpg') }}" alt="">
+                <b>RallyNest Courts</b>
+                <span>{{ $roleLabel }}</span>
+            </div>
+
+            @foreach ($nav as $item)
+                <a href="{{ route($item['route']) }}"
+                   class="rn-nav {{ request()->routeIs($item['route']) ? 'on' : '' }}"
+                   @if (request()->routeIs($item['route'])) aria-current="page" @endif>
+                    <span>{{ $item['label'] }}</span>
+                    @if (! empty($item['badge']))
+                        <span class="rn-nav-count">{{ $item['badge'] }}</span>
+                    @endif
+                </a>
+            @endforeach
+
+            <div class="rn-spacer"></div>
+
+            <div class="rn-user">
+                <span class="rn-avatar" aria-hidden="true"></span>
+                <div>
+                    <b>{{ $user->name }}</b>
+                    <span>{{ $roleLabel }}</span>
+                </div>
+            </div>
+        </aside>
+
+        <main class="rn-main">
+            @if (session('status'))
+                <div class="rn-flash">{{ session('status') }}</div>
+            @endif
+
+            {{ $slot }}
+        </main>
+    </div>
+
+    @stack('scripts')
+</body>
+</html>

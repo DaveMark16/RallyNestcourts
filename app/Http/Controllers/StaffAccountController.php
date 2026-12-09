@@ -1,0 +1,67 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\AuditLog;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+
+class StaffAccountController extends Controller
+{
+    public function index(): View
+    {
+        return view('staff-accounts.index', [
+            'staff' => User::query()->orderBy('name')->get(),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'email' => ['required', 'email', 'max:150', 'unique:users,email'],
+            'password' => ['required', 'string', 'min:8'],
+            'role' => ['required', Rule::in(['owner', 'manager', 'onsite_manager'])],
+        ]);
+
+        $user = User::create([
+            'name' => $data['name'],
+            'email' => $data['email'],
+            'password' => $data['password'],
+            'role' => $data['role'],
+            'is_active' => true,
+        ]);
+
+        AuditLog::record('staff.created', $user, [
+            'name' => $user->name,
+            'email' => $user->email,
+            'role' => $user->role,
+        ]);
+
+        return back()->with('status', 'Staff account created for '.$user->name.'.');
+    }
+
+    public function update(Request $request, User $user): RedirectResponse
+    {
+        $data = $request->validate([
+            'role' => ['required', Rule::in(['owner', 'manager', 'onsite_manager'])],
+            'is_active' => ['required', 'boolean'],
+        ]);
+
+        $user->update([
+            'role' => $data['role'],
+            'is_active' => (bool) $data['is_active'],
+        ]);
+
+        AuditLog::record('staff.updated', $user, [
+            'name' => $user->name,
+            'role' => $user->role,
+            'is_active' => $user->is_active,
+        ]);
+
+        return back()->with('status', $user->name.' updated.');
+    }
+}

@@ -1,0 +1,281 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\AuditLog;
+use App\Models\Booking;
+use App\Models\Item;
+use App\Models\OpenPlayPlayer;
+use App\Models\Sale;
+use App\Models\SaleLine;
+use App\Models\StockMovement;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+
+class PosController extends Controller
+{
+    /**
+     * The cart lives in the session. Prices are always read again from the
+     * database, so a changed price or stock is never trusted from the browser.
+     */
+    public function index(): View
+    {
+        $lines = $this->priceLines();
+
+        return view('pos.index', [
+            'items' => Item::query()
+                ->where('is_active', true)
+                ->where('is_sellable', true)
+                ->orderBy('category')
+                ->orderBy('name')
+                ->get(),
+            'lines' => $lines,
+            'total' => round(array_sum(array_column($lines, 'line_total')), 2),
+        ]);
+    }
+
+    public function addItem(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'item_id' => ['required', 'integer', 'exists:items,id'],
+        ]);
+
+        $cart = session('pos_cart', []);
+        $cart[] = ['kind' => 'item', 'item_id' => (int) $data['item_id'], 'quantity' => 1];
+        session(['pos_cart' => $cart]);
+
+        return back();
+    }
+
+    public function removeLine(int $index): RedirectResponse
+    {
+        $cart = session('pos_cart', []);
+
+        if (isset($cart[$index])) {
+            $line = $cart[$index];
+
+            // Removing the court fee releases the held slot.
+            if ($line['kind'] === 'court_fee') {
+                Booking::query()
+                    ->whereKey($line['booking_id'])
+                    ->where('status', 'pending')
+                    ->update(['status' => 'cancelled']);
+            }
+
+            unset($cart[$index]);
+            session(['pos_cart' => array_values($cart)]);
+        }
+
+        return back();
+    }
+
+    public function checkout(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'payment_method' => ['required', 'in:cash,ewallet'],
+            'amount_received' => ['required', 'numeric', 'min:0'],
+            'ewallet_ref' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $lines = $this->priceLines();
+
+        if ($lines === []) {
+            return back()->withErrors(['cart' => 'The cart is empty.']);
+        }
+
+        $total = round(array_sum(array_column($lines, 'line_total')), 2);
+
+        if ($data['payment_method'] === 'cash' && (float) $data['amount_received'] < $total) {
+            return back()->withErrors(['amount_received' => 'The amount received is less than the total.']);
+        }
+
+        $sale = DB::transaction(function () use ($lines, $total, $data, $request) {
+            $sale = Sale::create([
+                'receipt_no' => Sale::nextReceiptNo(),
+                'source' => 'pos',
+                'subtotal' => $total,
+                'total' => $total,
+                'payment_method' => $data['payment_method'],
+                'amount_received' => $data['amount_received'],
+                'change_due' => $data['payment_method'] === 'cash'
+                    ? round((float) $data['amount_received'] - $total, 2)
+                    : null,
+                'ewallet_ref' => $data['ewallet_ref'] ?? null,
+                'sold_by' => $request->user()->id,
+                'sold_at' => now(),
+            ]);
+
+            foreach ($lines as $line) {
+                SaleLine::create([
+                    'sale_id' => $sale->id,
+                    'item_id' => $line['item_id'],
+                    'kind' => $line['kind'],
+                    'description' => $line['description'],
+                    'quantity' => $line['quantity'],
+                    'unit_price' => $line['unit_price'],
+                    'line_total' => $line['line_total'],
+                ]);
+
+                if ($line['kind'] === 'item' && ! $line['rental']) {
+                    $item = Item::query()->lockForUpdate()->find($line['item_id']);
+
+                    if (! $item || $item->stock < $line['quantity']) {
+                        throw ValidationException::withMessages([
+                            'cart' => $line['description'].' does not have enough stock.',
+                        ]);
+                    }
+
+                    $item->decrement('stock', $line['quantity']);
+
+                    StockMovement::create([
+                        'item_id' => $item->id,
+                        'type' => 'sale',
+                        'quantity' => -$line['quantity'],
+                        'stock_after' => $item->stock,
+                        'note' => 'Sale '.$sale->receipt_no,
+                        'user_id' => $request->user()->id,
+                    ]);
+                }
+
+                if ($line['kind'] === 'court_fee' && $line['booking_id']) {
+                    Booking::query()->whereKey($line['booking_id'])->update([
+                        'status' => 'paid',
+                        'paid_at' => now(),
+                        'payment_method' => $data['payment_method'],
+                    ]);
+                }
+
+                if ($line['kind'] === 'open_play_fee' && ! empty($line['player_id'])) {
+                    OpenPlayPlayer::query()->whereKey($line['player_id'])->update([
+                        'status' => 'paid',
+                        'payment_method' => $data['payment_method'],
+                        'checked_in_at' => now(),
+                    ]);
+                }
+            }
+
+            AuditLog::record('sale.completed', $sale, [
+                'receipt_no' => $sale->receipt_no,
+                'total' => $total,
+                'payment_method' => $data['payment_method'],
+            ]);
+
+            return $sale;
+        });
+
+        session()->forget('pos_cart');
+
+        return redirect()
+            ->route('pos.index')
+            ->with('status', 'Sale '.$sale->receipt_no.' completed. Total ₱'.number_format($total, 2).'.');
+    }
+
+    /**
+     * @return list<array{kind: string, item_id: ?int, booking_id: ?int, description: string, quantity: int, unit_price: float, line_total: float, rental: bool}>
+     */
+    private function priceLines(): array
+    {
+        $lines = [];
+
+        foreach (session('pos_cart', []) as $line) {
+            $quantity = max(1, (int) ($line['quantity'] ?? 1));
+
+            if ($line['kind'] === 'open_play_fee') {
+                $player = OpenPlayPlayer::query()->find($line['player_id'] ?? null);
+
+                if (! $player) {
+                    continue;
+                }
+
+                $unit = round((float) ($line['unit_price'] ?? $player->amount), 2);
+
+                $lines[] = [
+                    'kind' => 'open_play_fee',
+                    'item_id' => null,
+                    'booking_id' => null,
+                    'player_id' => $player->id,
+                    'description' => $line['description'] ?? ('Open play · '.$player->name),
+                    'quantity' => 1,
+                    'unit_price' => $unit,
+                    'line_total' => $unit,
+                    'rental' => false,
+                ];
+
+                continue;
+            }
+
+            if ($line['kind'] === 'reschedule_fee') {
+                $unit = round((float) ($line['unit_price'] ?? 0), 2);
+
+                $lines[] = [
+                    'kind' => 'reschedule_fee',
+                    'item_id' => null,
+                    'booking_id' => null,
+                    'description' => $line['description'] ?? 'Reschedule fee',
+                    'quantity' => 1,
+                    'unit_price' => $unit,
+                    'line_total' => $unit,
+                    'rental' => false,
+                ];
+
+                continue;
+            }
+
+            if ($line['kind'] === 'court_fee') {
+                $booking = Booking::query()->with('court')->find($line['booking_id']);
+
+                if (! $booking || $booking->status !== 'pending') {
+                    continue;
+                }
+
+                $unit = (float) $booking->amount;
+                $description = ($booking->court?->name ?? 'Court').' · '
+                    .$booking->booking_date->format('j M').' · '
+                    .$this->hourLabel($booking->start_hour).' · '
+                    .$booking->hours.' hr';
+
+                $lines[] = [
+                    'kind' => 'court_fee',
+                    'item_id' => null,
+                    'booking_id' => $booking->id,
+                    'description' => $description,
+                    'quantity' => 1,
+                    'unit_price' => $unit,
+                    'line_total' => round($unit, 2),
+                    'rental' => false,
+                ];
+
+                continue;
+            }
+
+            $item = Item::query()->find($line['item_id']);
+
+            if (! $item) {
+                continue;
+            }
+
+            $unit = (float) $item->price;
+
+            $lines[] = [
+                'kind' => 'item',
+                'item_id' => $item->id,
+                'booking_id' => null,
+                'description' => $item->name,
+                'quantity' => $quantity,
+                'unit_price' => $unit,
+                'line_total' => round($unit * $quantity, 2),
+                'rental' => (bool) $item->is_rental,
+            ];
+        }
+
+        return $lines;
+    }
+
+    private function hourLabel(int $hour): string
+    {
+        return ($hour % 12 === 0 ? 12 : $hour % 12).':00 '.($hour < 12 || $hour === 24 ? 'AM' : 'PM');
+    }
+}
