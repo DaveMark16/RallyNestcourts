@@ -123,6 +123,11 @@ class RescheduleController extends Controller
         ]);
 
         $booking->load('court');
+
+        if ($this->feeIsWaiting($booking)) {
+            return back()->withErrors(['slot' => 'This booking already has a reschedule fee waiting in the POS cart. Finish or remove that sale first.']);
+        }
+
         $from = slot_label($booking->booking_date, $booking->start_hour);
 
         $rescheduler->moveNow(
@@ -193,6 +198,9 @@ class RescheduleController extends Controller
             } elseif ($booking->booking_date->lt(today())) {
                 $lookupError = 'That booking is already in the past.';
                 $booking = null;
+            } elseif ($this->feeIsWaiting($booking)) {
+                $lookupError = 'This booking already has a reschedule fee waiting in the POS cart. Finish or remove that sale first.';
+                $booking = null;
             }
         }
 
@@ -255,6 +263,10 @@ class RescheduleController extends Controller
             return back()->withErrors(['reference' => 'Only paid bookings can be moved here.']);
         }
 
+        if ($this->feeIsWaiting($booking)) {
+            return back()->withErrors(['reference' => 'This booking already has a reschedule fee waiting in the POS cart. Finish or remove that sale first.']);
+        }
+
         $from = slot_label($booking->booking_date, $booking->start_hour);
 
         $rescheduler->moveNow(
@@ -277,6 +289,21 @@ class RescheduleController extends Controller
     }
 
     /**
+     * True when the POS cart already holds a reschedule fee for this booking.
+     */
+    private function feeIsWaiting(Booking $booking): bool
+    {
+        foreach (session('pos_cart', []) as $line) {
+            if (($line['kind'] ?? null) === 'reschedule_fee'
+                && (int) ($line['booking_id'] ?? 0) === $booking->id) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Put the reschedule fee in the POS cart, so staff collect it at the counter.
      */
     private function addFeeToCart(Booking $booking): float
@@ -287,7 +314,7 @@ class RescheduleController extends Controller
         $cart[] = [
             'kind' => 'reschedule_fee',
             'item_id' => null,
-            'booking_id' => null,
+            'booking_id' => $booking->id,
             'description' => 'Reschedule fee · '.$booking->reference,
             'quantity' => 1,
             'unit_price' => $fee,

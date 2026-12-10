@@ -51,3 +51,40 @@ it('moves a booking to another court from the walk-in reschedule page', function
     expect($booking->court_id)->toBe($this->otherCourt->id)
         ->and($booking->start_hour)->toBe(11);
 });
+
+it('refuses a second move while the reschedule fee waits in the POS cart', function () {
+    $booking = Booking::create([
+        'reference' => 'RN-2002',
+        'customer_name' => 'Maria Santos',
+        'court_id' => $this->court->id,
+        'booking_date' => today(),
+        'start_hour' => 9,
+        'hours' => 2,
+        'source' => 'online',
+        'status' => 'paid',
+        'amount' => 600,
+    ]);
+
+    $this->actingAs($this->staff)
+        ->post(route('walkin-reschedule.send'), [
+            'reference' => 'RN-2002',
+            'date' => today()->toDateString(),
+            'court_id' => $this->otherCourt->id,
+            'start_hour' => 11,
+        ])
+        ->assertSessionHasNoErrors();
+
+    $this->actingAs($this->staff)
+        ->post(route('walkin-reschedule.send'), [
+            'reference' => 'RN-2002',
+            'date' => today()->toDateString(),
+            'court_id' => $this->court->id,
+            'start_hour' => 13,
+        ])
+        ->assertSessionHasErrors('reference');
+
+    $booking->refresh();
+
+    expect($booking->court_id)->toBe($this->otherCourt->id)
+        ->and($booking->start_hour)->toBe(11);
+});
