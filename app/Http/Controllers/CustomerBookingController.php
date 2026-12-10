@@ -29,9 +29,7 @@ class CustomerBookingController extends Controller
      */
     public function slots(Request $request, Availability $availability): View
     {
-        $date = $request->filled('date')
-            ? Carbon::parse((string) $request->input('date'))->startOfDay()
-            : today();
+        $date = $this->dateFrom($request);
 
         $data = $availability->forDate($date);
 
@@ -58,9 +56,9 @@ class CustomerBookingController extends Controller
     {
         $data = $request->validate([
             'court_id' => ['required', 'integer', 'exists:courts,id'],
-            'date' => ['required', 'date'],
+            'date' => ['required', 'date', 'after_or_equal:today'],
             'start_hour' => ['required', 'integer', 'min:0', 'max:23'],
-            'hours' => ['required', 'integer', 'min:1', 'max:6'],
+            'hours' => ['required', 'integer', 'min:1', 'max:4'],
         ]);
 
         $date = Carbon::parse($data['date'])->startOfDay();
@@ -90,9 +88,9 @@ class CustomerBookingController extends Controller
     {
         $data = $request->validate([
             'court_id' => ['required', 'integer', 'exists:courts,id'],
-            'date' => ['required', 'date'],
+            'date' => ['required', 'date', 'after_or_equal:today'],
             'start_hour' => ['required', 'integer', 'min:0', 'max:23'],
-            'hours' => ['required', 'integer', 'min:1', 'max:6'],
+            'hours' => ['required', 'integer', 'min:1', 'max:4'],
             'name' => ['required', 'string', 'max:100'],
             'mobile' => ['required', 'string', 'max:20'],
             'email' => ['nullable', 'email', 'max:150'],
@@ -170,6 +168,20 @@ class CustomerBookingController extends Controller
             'reference' => $data['reference'],
             'mobile' => $data['mobile'],
         ]);
+    }
+
+    /**
+     * Read a Y-m-d date from the URL, or fall back to today.
+     */
+    private function dateFrom(Request $request): Carbon
+    {
+        $value = (string) $request->input('date', '');
+
+        if ($value !== '' && Carbon::hasFormat($value, 'Y-m-d')) {
+            return Carbon::parse($value)->startOfDay();
+        }
+
+        return today();
     }
 
     public function policy(Availability $availability): View

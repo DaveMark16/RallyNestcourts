@@ -7,19 +7,27 @@ use App\Models\Sale;
 use App\Models\SaleLine;
 use App\Models\StockMovement;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportController extends Controller
 {
     /**
      * Sales report: money taken at the counter in the chosen dates.
      */
-    public function sales(Request $request): View
+    public function sales(Request $request): View|StreamedResponse
     {
         [$from, $to] = $this->range($request);
 
         $base = Sale::query()->whereBetween('sold_at', [$from, $to]);
+
+        if ($request->query('export') === 'csv') {
+            return $this->salesCsv($base, $from, $to);
+        }
+
         $saleIds = (clone $base)->select('id');
 
         $byKind = SaleLine::query()
@@ -56,7 +64,7 @@ class ReportController extends Controller
      * Supply report: what came in, what left and what is left in the stock
      * room for the chosen dates.
      */
-    public function supplies(Request $request): View
+    public function supplies(Request $request): View|StreamedResponse
     {
         [$from, $to] = $this->range($request);
 
@@ -86,6 +94,10 @@ class ReportController extends Controller
                 ];
             });
 
+        if ($request->query('export') === 'csv') {
+            return $this->suppliesCsv($rows, $from, $to);
+        }
+
         return view('reports.supplies', [
             'from' => $from,
             'to' => $to,
@@ -107,13 +119,89 @@ class ReportController extends Controller
             'to' => ['nullable', 'date'],
         ]);
 
-        $from = Carbon::parse($request->input('from') ?: today()->toDateString())->startOfDay();
-        $to = Carbon::parse($request->input('to') ?: today()->toDateString())->endOfDay();
+        $from = $this->dateOrToday($request->input('from'))->startOfDay();
+        $to = $this->dateOrToday($request->input('to'))->endOfDay();
 
         if ($from->gt($to)) {
             [$from, $to] = [$to->copy()->startOfDay(), $from->copy()->endOfDay()];
         }
 
         return [$from, $to];
+    }
+
+    /**
+     * The same sales query as the screen, written as one CSV row per sale line.
+     *
+     * @param  Builder<Sale>  $base
+     */
+    private function salesCsv($base, Carbon $from, Carbon $to): StreamedResponse
+    {
+        return response()->streamDownload(function () use ($base) {
+            $out = fopen('php://output', 'w');
+
+            fputcsv($out, ['Receipt', 'Sold at', 'Payment', 'Kind', 'Description', 'Quantity', 'Line total']);
+
+            foreach ((clone $base)->orderBy('sold_at')->orderBy('id')->get() as $sale) {
+                $lines = SaleLine::query()->where('sale_id', $sale->id)->orderBy('id')->get();
+
+                foreach ($lines as $line) {
+                    fputcsv($out, [
+                        $sale->receipt_no,
+                        $sale->sold_at->toDateTimeString(),
+                        $sale->payment_method,
+                        $line->kind,
+                        $line->description,
+                        $line->quantity,
+                        $line->line_total,
+                    ]);
+                }
+            }
+
+            fclose($out);
+        }, 'sales-'.$from->toDateString().'-'.$to->toDateString().'.csv', [
+            'Content-Type' => 'text/csv',
+        ]);
+    }
+
+    /**
+     * The same supply numbers as the screen, one row per item.
+     *
+     * @param  Collection<int, array<string, mixed>>  $rows
+     */
+    private function suppliesCsv($rows, Carbon $from, Carbon $to): StreamedResponse
+    {
+        return response()->streamDownload(function () use ($rows) {
+            $out = fopen('php://output', 'w');
+
+            fputcsv($out, ['Item', 'Category', 'Received', 'Sold', 'Other out', 'Adjustment', 'Stock now', 'Low']);
+
+            foreach ($rows as $row) {
+                fputcsv($out, [
+                    $row['item']->name,
+                    $row['item']->category,
+                    $row['received'],
+                    $row['sold'],
+                    $row['other_out'],
+                    $row['adjustment'],
+                    $row['item']->stock,
+                    $row['item']->isLow() ? 'Yes' : 'No',
+                ]);
+            }
+
+            fclose($out);
+        }, 'supplies-'.$from->toDateString().'-'.$to->toDateString().'.csv', [
+            'Content-Type' => 'text/csv',
+        ]);
+    }
+
+    private function dateOrToday(mixed $value): Carbon
+    {
+        $value = (string) $value;
+
+        if ($value !== '' && Carbon::hasFormat($value, 'Y-m-d')) {
+            return Carbon::parse($value);
+        }
+
+        return today();
     }
 }

@@ -19,7 +19,7 @@ class WalkInController extends Controller
     {
         $data = $request->validate([
             'court_id' => ['required', 'integer', 'exists:courts,id'],
-            'date' => ['required', 'date'],
+            'date' => ['required', 'date', 'after_or_equal:today'],
             'start_hour' => ['required', 'integer', 'min:0', 'max:23'],
             'hours' => ['required', 'integer', 'min:1', 'max:6'],
             'name' => ['nullable', 'string', 'max:100'],

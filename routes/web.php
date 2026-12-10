@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuditLogController;
+use App\Http\Controllers\BookingController;
 use App\Http\Controllers\CourtBlockController;
 use App\Http\Controllers\CourtManageController;
 use App\Http\Controllers\CourtScheduleController;
@@ -26,7 +27,7 @@ Route::post('/book/reschedule', [RescheduleController::class, 'request'])->name(
 Route::get('/book/reschedule/sent/{booking:reference}', [RescheduleController::class, 'sent'])->name('booking.reschedule.sent');
 Route::get('/book/confirmed/{booking:reference}', [CustomerBookingController::class, 'confirmed'])->name('booking.confirmed');
 Route::get('/find', [CustomerBookingController::class, 'findForm'])->name('booking.find');
-Route::post('/find', [CustomerBookingController::class, 'find'])->name('booking.find.result');
+Route::post('/find', [CustomerBookingController::class, 'find'])->name('booking.find.result')->middleware('throttle:20,1');
 Route::get('/policy', [CustomerBookingController::class, 'policy'])->name('policy');
 
 Route::middleware('auth')->group(function () {
@@ -37,7 +38,7 @@ Route::middleware('auth')->group(function () {
     Route::middleware('role:owner,manager,onsite_manager')->group(function () {
         Route::get('/courts', [CourtScheduleController::class, 'index'])->name('courts.index');
         Route::post('/walk-in', [WalkInController::class, 'store'])->name('walkin.store');
-        Route::get('/walk-in-reschedule', [RescheduleController::class, 'walkIn'])->name('walkin-reschedule.index');
+        Route::get('/walk-in-reschedule', [RescheduleController::class, 'walkIn'])->name('walkin-reschedule.index')->middleware('throttle:60,1');
         Route::post('/walk-in-reschedule', [RescheduleController::class, 'sendWalkIn'])->name('walkin-reschedule.send');
         Route::post('/bookings/{booking}/move', [RescheduleController::class, 'move'])->name('bookings.move');
         Route::post('/courts/block', [CourtBlockController::class, 'store'])->name('blocks.store');
@@ -68,13 +69,19 @@ Route::middleware('auth')->group(function () {
         Route::get('/reports/sales', [ReportController::class, 'sales'])->name('reports.sales');
         Route::get('/reports/supplies', [ReportController::class, 'supplies'])->name('reports.supplies');
         Route::get('/audit', [AuditLogController::class, 'index'])->name('audit.index');
+        Route::get('/bookings', [BookingController::class, 'index'])->name('bookings.index');
+        Route::post('/bookings/{booking}/cancel', [BookingController::class, 'cancel'])->name('bookings.cancel');
+
         Route::get('/reschedules', [RescheduleController::class, 'index'])->name('reschedules.index');
         Route::post('/reschedules/{rescheduleRequest}/approve', [RescheduleController::class, 'approve'])->name('reschedules.approve');
         Route::post('/reschedules/{rescheduleRequest}/decline', [RescheduleController::class, 'decline'])->name('reschedules.decline');
     });
 
-    Route::middleware('role:owner')->group(function () {
+    Route::middleware('role:owner,manager')->group(function () {
         Route::get('/settings', [SettingController::class, 'edit'])->name('settings.index');
+    });
+
+    Route::middleware('role:owner')->group(function () {
         Route::patch('/settings', [SettingController::class, 'update'])->name('settings.update');
 
         Route::get('/staff', [StaffAccountController::class, 'index'])->name('staff-accounts.index');

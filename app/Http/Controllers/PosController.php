@@ -141,7 +141,19 @@ class PosController extends Controller
                 }
 
                 if ($line['kind'] === 'court_fee' && $line['booking_id']) {
-                    Booking::query()->whereKey($line['booking_id'])->update([
+                    $booking = Booking::query()->whereKey($line['booking_id'])->lockForUpdate()->first();
+
+                    // The walk-in hold lasts 30 minutes. After that the slot is
+                    // free again, so the sale must not confirm it.
+                    if (! $booking || $booking->status !== 'pending'
+                        || ($booking->hold_expires_at && $booking->hold_expires_at->isPast())) {
+                        throw ValidationException::withMessages([
+                            'cart' => 'The walk-in hold for '.($booking?->reference ?? 'this booking')
+                                .' has ended. Add the walk-in again.',
+                        ]);
+                    }
+
+                    $booking->update([
                         'status' => 'paid',
                         'paid_at' => now(),
                         'payment_method' => $data['payment_method'],

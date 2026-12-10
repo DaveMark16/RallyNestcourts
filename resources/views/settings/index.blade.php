@@ -4,7 +4,7 @@
             <h1 class="rn-h1">Settings</h1>
             <p class="rn-sub">Rates and open hours. Only the owner can change them.</p>
         </div>
-        <span class="rn-badge">Owner only</span>
+        <span class="rn-badge">{{ auth()->user()->role === 'owner' ? 'Owner only' : 'View only' }}</span>
     </div>
 
     @if ($errors->any())
@@ -19,6 +19,11 @@
         <div class="rn-card">
             <h3>Rates and hours</h3>
 
+            @if (auth()->user()->role !== 'owner')
+                <p class="rn-note">
+                    Only the owner can change the rates and the open hours. You can view them here.
+                </p>
+            @else
             <form method="POST" action="{{ route('settings.update') }}" class="rn-form">
                 @csrf
                 @method('PATCH')
@@ -60,6 +65,7 @@
 
                 <button type="submit" class="rn-btn primary">Save settings</button>
             </form>
+            @endif
         </div>
 
         <aside class="rn-side-panel">

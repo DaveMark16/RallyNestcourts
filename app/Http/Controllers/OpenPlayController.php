@@ -8,9 +8,12 @@ use App\Models\OpenPlayGame;
 use App\Models\OpenPlayPlayer;
 use App\Models\OpenPlaySession;
 use App\Services\Availability;
+use App\Services\BookingLock;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class OpenPlayController extends Controller
@@ -20,8 +23,9 @@ class OpenPlayController extends Controller
      */
     public function index(Request $request, Availability $availability): View
     {
-        $date = $request->filled('date')
-            ? Carbon::parse((string) $request->input('date'))->startOfDay()
+        $value = (string) $request->input('date', '');
+        $date = $value !== '' && Carbon::hasFormat($value, 'Y-m-d')
+            ? Carbon::parse($value)->startOfDay()
             : today();
 
         $sessions = OpenPlaySession::query()
@@ -42,7 +46,7 @@ class OpenPlayController extends Controller
     /**
      * Start a new open play session.
      */
-    public function store(Request $request, Availability $availability): RedirectResponse
+    public function store(Request $request, Availability $availability, BookingLock $lock): RedirectResponse
     {
         $data = $request->validate([
             'date' => ['required', 'date', 'after_or_equal:today'],
@@ -59,29 +63,36 @@ class OpenPlayController extends Controller
         $startHour = (int) $data['start_hour'];
         $hours = (int) $data['hours'];
 
-        // The courts must be free for the whole session.
-        $chosen = Court::query()->whereIn('id', $data['courts'])->get()->keyBy('id');
+        // The courts must be free for the whole session. The check and the
+        // save happen under the court lock, so no booking can slip in between.
+        $session = DB::transaction(function () use ($request, $availability, $lock, $data, $date, $startHour, $hours) {
+            $lock->hold();
 
-        foreach ($chosen as $court) {
-            if (! $availability->isFree($court->id, $date, $startHour, $hours)) {
-                return back()
-                    ->withInput()
-                    ->withErrors(['courts' => $court->name.' is not free for that time.']);
+            $chosen = Court::query()->whereIn('id', $data['courts'])->get()->keyBy('id');
+
+            foreach ($chosen as $court) {
+                if (! $availability->isFree($court->id, $date, $startHour, $hours)) {
+                    throw ValidationException::withMessages([
+                        'courts' => $court->name.' is not free for that time.',
+                    ]);
+                }
             }
-        }
 
-        $session = OpenPlaySession::create([
-            'session_date' => $date->toDateString(),
-            'start_hour' => $startHour,
-            'hours' => $hours,
-            'fee' => round((float) $data['fee'], 2),
-            'max_players' => (int) $data['max_players'],
-            'status' => 'open',
-            'notes' => $data['notes'] ?? null,
-            'created_by' => $request->user()->id,
-        ]);
+            $session = OpenPlaySession::create([
+                'session_date' => $date->toDateString(),
+                'start_hour' => $startHour,
+                'hours' => $hours,
+                'fee' => round((float) $data['fee'], 2),
+                'max_players' => (int) $data['max_players'],
+                'status' => 'open',
+                'notes' => $data['notes'] ?? null,
+                'created_by' => $request->user()->id,
+            ]);
 
-        $session->courts()->sync($data['courts']);
+            $session->courts()->sync($data['courts']);
+
+            return $session;
+        });
 
         AuditLog::record('openplay.started', $session, [
             'date' => $session->session_date->toDateString(),
@@ -127,38 +138,44 @@ class OpenPlayController extends Controller
      */
     public function addPlayer(Request $request, OpenPlaySession $session): RedirectResponse
     {
-        if ($session->status !== 'open') {
-            return back()->withErrors(['player' => 'This session is closed.']);
-        }
-
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'mobile' => ['nullable', 'string', 'max:20'],
             'email' => ['nullable', 'email', 'max:150'],
         ]);
 
-        if ($session->players()->count() >= $session->max_players) {
-            return back()->withErrors(['player' => 'The session is full.']);
-        }
+        // Lock the session while the cap and the next place in line are read,
+        // so two clicks cannot take the last place.
+        DB::transaction(function () use ($session, $data) {
+            $fresh = OpenPlaySession::query()->whereKey($session->id)->lockForUpdate()->firstOrFail();
 
-        $nextPosition = ((int) $session->players()->max('queue_position')) + 1;
+            if ($fresh->status !== 'open') {
+                throw ValidationException::withMessages(['player' => 'This session is closed.']);
+            }
 
-        $player = OpenPlayPlayer::create([
-            'open_play_session_id' => $session->id,
-            'name' => $data['name'],
-            'mobile' => $data['mobile'] ?? null,
-            'email' => $data['email'] ?? null,
-            'source' => 'walkin',
-            'status' => 'pending',
-            'amount' => $session->fee,
-            'queue_position' => $nextPosition,
-        ]);
+            if ($fresh->players()->count() >= $fresh->max_players) {
+                throw ValidationException::withMessages(['player' => 'The session is full.']);
+            }
 
-        AuditLog::record('openplay.player_added', $player, [
-            'session_id' => $session->id,
-            'name' => $player->name,
-            'position' => $player->queue_position,
-        ]);
+            $nextPosition = ((int) $fresh->players()->max('queue_position')) + 1;
+
+            $player = OpenPlayPlayer::create([
+                'open_play_session_id' => $fresh->id,
+                'name' => $data['name'],
+                'mobile' => $data['mobile'] ?? null,
+                'email' => $data['email'] ?? null,
+                'source' => 'walkin',
+                'status' => 'pending',
+                'amount' => $fresh->fee,
+                'queue_position' => $nextPosition,
+            ]);
+
+            AuditLog::record('openplay.player_added', $player, [
+                'session_id' => $fresh->id,
+                'name' => $player->name,
+                'position' => $player->queue_position,
+            ]);
+        });
 
         return back()->with('status', $player->name.' added to the line.');
     }
@@ -168,48 +185,56 @@ class OpenPlayController extends Controller
      */
     public function startGame(Request $request, OpenPlaySession $session): RedirectResponse
     {
-        if ($session->status !== 'open') {
-            return back()->withErrors(['game' => 'This session is closed.']);
-        }
+        $game = DB::transaction(function () use ($session) {
+            // One lock on the session row: a double click cannot put the same
+            // four players on two courts.
+            $fresh = OpenPlaySession::query()->whereKey($session->id)->lockForUpdate()->firstOrFail();
 
-        $activeGamePlayerIds = $session->games()
-            ->whereNull('ended_at')
-            ->with('players')
-            ->get()
-            ->flatMap(fn (OpenPlayGame $game) => $game->players->pluck('id'))
-            ->all();
+            if ($fresh->status !== 'open') {
+                throw ValidationException::withMessages(['game' => 'This session is closed.']);
+            }
 
-        $queued = $session->players()
-            ->whereNotIn('id', $activeGamePlayerIds)
-            ->orderBy('queue_position')
-            ->limit(4)
-            ->get();
+            $activeGamePlayerIds = $fresh->games()
+                ->whereNull('ended_at')
+                ->with('players')
+                ->get()
+                ->flatMap(fn (OpenPlayGame $game) => $game->players->pluck('id'))
+                ->all();
 
-        if ($queued->count() < 4) {
-            return back()->withErrors(['game' => 'You need 4 players in the line to start a game.']);
-        }
+            $queued = $fresh->players()
+                ->whereNotIn('id', $activeGamePlayerIds)
+                ->orderBy('queue_position')
+                ->limit(4)
+                ->get();
 
-        $freeCourt = $session->courts()
-            ->whereNotIn('id', $session->games()->whereNull('ended_at')->pluck('court_id'))
-            ->first();
+            if ($queued->count() < 4) {
+                throw ValidationException::withMessages(['game' => 'You need 4 players in the line to start a game.']);
+            }
 
-        if (! $freeCourt) {
-            return back()->withErrors(['game' => 'No free court for this session.']);
-        }
+            $freeCourt = $fresh->courts()
+                ->whereNotIn('id', $fresh->games()->whereNull('ended_at')->pluck('court_id'))
+                ->first();
 
-        $game = OpenPlayGame::create([
-            'open_play_session_id' => $session->id,
-            'court_id' => $freeCourt->id,
-            'started_at' => now(),
-        ]);
+            if (! $freeCourt) {
+                throw ValidationException::withMessages(['game' => 'No free court for this session.']);
+            }
 
-        $game->players()->attach($queued->pluck('id'));
+            $game = OpenPlayGame::create([
+                'open_play_session_id' => $fresh->id,
+                'court_id' => $freeCourt->id,
+                'started_at' => now(),
+            ]);
 
-        AuditLog::record('openplay.game_started', $game, [
-            'session_id' => $session->id,
-            'court_id' => $freeCourt->id,
-            'players' => $queued->pluck('name')->all(),
-        ]);
+            $game->players()->attach($queued->pluck('id'));
+
+            AuditLog::record('openplay.game_started', $game, [
+                'session_id' => $fresh->id,
+                'court_id' => $freeCourt->id,
+                'players' => $queued->pluck('name')->all(),
+            ]);
+
+            return $game;
+        });
 
         return back()->with('status', 'Game started on '.$freeCourt->name.'.');
     }
@@ -279,9 +304,18 @@ class OpenPlayController extends Controller
             return back()->withErrors(['session' => 'This session is already closed.']);
         }
 
-        $session->update([
-            'status' => $request->input('status') === 'cancelled' ? 'cancelled' : 'closed',
-        ]);
+        $cancelled = $request->input('status') === 'cancelled';
+
+        DB::transaction(function () use ($session, $cancelled) {
+            $session->update([
+                'status' => $cancelled ? 'cancelled' : 'closed',
+            ]);
+
+            // A cancelled session frees its courts and drops its players.
+            if ($cancelled) {
+                $session->players()->update(['status' => 'cancelled']);
+            }
+        });
 
         AuditLog::record('openplay.closed', $session, [
             'session_id' => $session->id,

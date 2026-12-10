@@ -11,6 +11,7 @@
         : 0;
     $nav = array_values(array_filter([
         ['label' => 'Dashboard', 'route' => 'dashboard', 'roles' => ['owner', 'manager']],
+        ['label' => 'Bookings', 'route' => 'bookings.index', 'roles' => ['owner', 'manager']],
         ['label' => "Today's courts", 'route' => 'courts.index', 'roles' => ['owner', 'manager', 'onsite_manager']],
         ['label' => 'Open play', 'route' => 'open-play.index', 'roles' => ['owner', 'manager', 'onsite_manager']],
         ['label' => 'Reschedule requests', 'route' => 'reschedules.index', 'roles' => ['owner', 'manager'], 'badge' => $pendingReschedules],
@@ -20,7 +21,7 @@
         ['label' => 'Sales report', 'route' => 'reports.sales', 'roles' => ['owner', 'manager']],
         ['label' => 'Supply report', 'route' => 'reports.supplies', 'roles' => ['owner', 'manager']],
         ['label' => 'Audit log', 'route' => 'audit.index', 'roles' => ['owner', 'manager']],
-        ['label' => 'Settings', 'route' => 'settings.index', 'roles' => ['owner']],
+        ['label' => 'Settings', 'route' => 'settings.index', 'roles' => ['owner', 'manager']],
         ['label' => 'Staff accounts', 'route' => 'staff-accounts.index', 'roles' => ['owner']],
         ['label' => 'Courts', 'route' => 'courts-manage.index', 'roles' => ['owner']],
     ], fn (array $item) => in_array($user->role, $item['roles'], true)));

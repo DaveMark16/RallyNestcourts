@@ -4,10 +4,17 @@
             <h1 class="rn-h1">Supply report</h1>
             <p class="rn-sub">Stock that came in, stock that left, and what is left now.</p>
         </div>
-        <a class="rn-btn"
-           href="{{ route('reports.sales', ['from' => $from->toDateString(), 'to' => $to->toDateString()]) }}">
-            Sales report
-        </a>
+        <span class="rn-head-actions">
+            <a class="rn-btn"
+               href="{{ route('reports.supplies', ['from' => $from->toDateString(), 'to' => $to->toDateString(), 'export' => 'csv']) }}">
+                Export CSV
+            </a>
+            <button type="button" class="rn-btn" onclick="window.print()">Print</button>
+            <a class="rn-btn"
+               href="{{ route('reports.sales', ['from' => $from->toDateString(), 'to' => $to->toDateString()]) }}">
+                Sales report
+            </a>
+        </span>
     </div>
 
     <form method="GET" action="{{ route('reports.supplies') }}" class="rn-filters">

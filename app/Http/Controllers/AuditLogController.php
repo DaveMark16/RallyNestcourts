@@ -20,8 +20,8 @@ class AuditLogController extends Controller
             'action' => ['nullable', 'string', 'max:50'],
         ]);
 
-        $from = Carbon::parse($request->input('from') ?: today()->subDays(6)->toDateString())->startOfDay();
-        $to = Carbon::parse($request->input('to') ?: today()->toDateString())->endOfDay();
+        $from = $this->dateOr($request->input('from'), today()->subDays(6))->startOfDay();
+        $to = $this->dateOr($request->input('to'), today())->endOfDay();
         $action = (string) $request->input('action', '');
 
         return view('audit.index', [
@@ -39,5 +39,16 @@ class AuditLogController extends Controller
                 ->orderBy('action')
                 ->pluck('action'),
         ]);
+    }
+
+    private function dateOr(mixed $value, Carbon $fallback): Carbon
+    {
+        $value = (string) $value;
+
+        if ($value !== '' && Carbon::hasFormat($value, 'Y-m-d')) {
+            return Carbon::parse($value);
+        }
+
+        return $fallback;
     }
 }
