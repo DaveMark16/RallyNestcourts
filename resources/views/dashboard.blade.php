@@ -28,7 +28,7 @@
         <div class="rn-card">
             <span class="rn-label">Today's sales</span>
             <span class="rn-value">₱{{ number_format($todaySales, 2) }}</span>
-            <span class="rn-note">Court fees, items and fees</span>
+            <span class="rn-note">Counter sales and online court fees</span>
         </div>
 
         <div class="rn-card">

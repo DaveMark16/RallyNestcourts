@@ -12,7 +12,6 @@ use App\Models\Sale;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\Availability;
-use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
@@ -23,7 +22,7 @@ class DashboardController extends Controller
      * The staff home, following the prototype: today's numbers, a short sales
      * chart, today on the courts, recent activity and what needs attention.
      */
-    public function index(Request $request, Availability $availability): View
+    public function index(Availability $availability): View
     {
         $today = today();
         $setting = $availability->setting();
@@ -56,7 +55,7 @@ class DashboardController extends Controller
         $courtRows = $this->courtRows($data);
 
         return view('dashboard', [
-            'user' => $request->user(),
+            'user' => auth()->user(),
             'setting' => $setting,
             'staffCount' => User::query()->where('is_active', true)->count(),
             'todayBookings' => $todaysBookings->count(),

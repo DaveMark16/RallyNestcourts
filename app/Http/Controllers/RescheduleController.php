@@ -123,16 +123,21 @@ class RescheduleController extends Controller
         ]);
 
         $booking->load('court');
+        $newDate = Carbon::parse($data['date'])->startOfDay();
 
         if ($this->feeIsWaiting($booking)) {
             return back()->withErrors(['slot' => 'This booking already has a reschedule fee waiting in the POS cart. Finish or remove that sale first.']);
+        }
+
+        if ($booking->booking_date->isSameDay($newDate) && (int) $data['start_hour'] === $booking->start_hour) {
+            return back()->withErrors(['slot' => 'Pick a new time for this booking.']);
         }
 
         $from = slot_label($booking->booking_date, $booking->start_hour);
 
         $rescheduler->moveNow(
             $booking,
-            Carbon::parse($data['date'])->startOfDay(),
+            $newDate,
             (int) $data['start_hour'],
             $data['reason'],
             $data['note'] ?? null,
@@ -150,6 +155,10 @@ class RescheduleController extends Controller
 
     public function approve(Request $request, RescheduleRequest $rescheduleRequest, Rescheduler $rescheduler): RedirectResponse
     {
+        if ($rescheduleRequest->booking && $this->feeIsWaiting($rescheduleRequest->booking)) {
+            return back()->withErrors(['request' => 'This booking already has a reschedule fee waiting in the POS cart. Finish or remove that sale first.']);
+        }
+
         $rescheduler->approve($rescheduleRequest, $request->user());
 
         $booking = $rescheduleRequest->booking;
@@ -204,9 +213,11 @@ class RescheduleController extends Controller
             }
         }
 
-        $date = $request->filled('date')
-            ? Carbon::parse((string) $request->input('date'))->startOfDay()
-            : ($booking?->booking_date ?? today());
+        $date = $booking?->booking_date ?? today();
+
+        if ($request->filled('date') && Carbon::hasFormat((string) $request->input('date'), 'Y-m-d')) {
+            $date = Carbon::parse((string) $request->input('date'))->startOfDay();
+        }
 
         $data = $booking ? $availability->forDate($date) : null;
 
@@ -215,7 +226,7 @@ class RescheduleController extends Controller
         $selected = null;
         $slotError = null;
 
-        if ($booking && $courtId !== null && $startHour !== null) {
+        if ($booking && $courtId !== null && $startHour !== null && $data['courts']->contains('id', $courtId)) {
             if ($availability->isFree($courtId, $date, $startHour, $booking->hours, $booking->id)) {
                 $selected = ['court_id' => $courtId, 'hour' => $startHour];
             } else {
@@ -251,7 +262,6 @@ class RescheduleController extends Controller
         ]);
 
         $booking = Booking::query()
-            ->with('court')
             ->whereRaw('upper(reference) = ?', [strtoupper(trim($data['reference']))])
             ->first();
 
@@ -263,15 +273,27 @@ class RescheduleController extends Controller
             return back()->withErrors(['reference' => 'Only paid bookings can be moved here.']);
         }
 
+        if ($booking->booking_date->lt(today())) {
+            return back()->withErrors(['reference' => 'That booking is already in the past.']);
+        }
+
         if ($this->feeIsWaiting($booking)) {
             return back()->withErrors(['reference' => 'This booking already has a reschedule fee waiting in the POS cart. Finish or remove that sale first.']);
+        }
+
+        $newDate = Carbon::parse($data['date'])->startOfDay();
+
+        if ($booking->booking_date->isSameDay($newDate)
+            && (int) $data['court_id'] === $booking->court_id
+            && (int) $data['start_hour'] === $booking->start_hour) {
+            return back()->withErrors(['reference' => 'Pick a new time for this booking.']);
         }
 
         $from = slot_label($booking->booking_date, $booking->start_hour);
 
         $rescheduler->moveNow(
             $booking,
-            Carbon::parse($data['date'])->startOfDay(),
+            $newDate,
             (int) $data['start_hour'],
             'other',
             'Walk-in reschedule at the counter',
