@@ -23,23 +23,19 @@ class OpenPlayController extends Controller
      */
     public function index(Request $request, Availability $availability): View
     {
-        $value = (string) $request->input('date', '');
-        $date = $value !== '' && Carbon::hasFormat($value, 'Y-m-d')
-            ? Carbon::parse($value)->startOfDay()
-            : today();
-
         $sessions = OpenPlaySession::query()
-            ->whereDate('session_date', $date)
+            ->whereDate('session_date', '>=', today())
             ->with(['courts', 'players'])
+            ->withCount('games')
+            ->orderBy('session_date')
             ->orderBy('start_hour')
+            ->limit(100)
             ->get();
 
         return view('open-play.index', [
-            'date' => $date,
             'sessions' => $sessions,
             'courts' => $availability->courts(),
             'setting' => $availability->setting(),
-            'days' => collect(range(0, 6))->map(fn (int $offset) => today()->addDays($offset)),
         ]);
     }
 
@@ -51,9 +47,8 @@ class OpenPlayController extends Controller
         $data = $request->validate([
             'date' => ['required', 'date', 'after_or_equal:today'],
             'start_hour' => ['required', 'integer', 'min:0', 'max:23'],
-            'hours' => ['required', 'integer', 'min:1', 'max:12'],
-            'courts' => ['required', 'array', 'min:1'],
-            'courts.*' => ['integer', 'exists:courts,id'],
+            'end_hour' => ['required', 'integer', 'min:1', 'max:24', 'gt:start_hour'],
+            'courts' => ['required', 'string'],
             'fee' => ['required', 'numeric', 'min:0', 'max:100000'],
             'max_players' => ['required', 'integer', 'min:4', 'max:100'],
             'notes' => ['nullable', 'string', 'max:500'],
@@ -61,14 +56,18 @@ class OpenPlayController extends Controller
 
         $date = Carbon::parse($data['date'])->startOfDay();
         $startHour = (int) $data['start_hour'];
-        $hours = (int) $data['hours'];
+        $hours = (int) $data['end_hour'] - $startHour;
+
+        $courtIds = $data['courts'] === 'all'
+            ? $availability->courts()->pluck('id')->all()
+            : [(int) $data['courts']];
 
         // The courts must be free for the whole session. The check and the
         // save happen under the court lock, so no booking can slip in between.
-        $session = DB::transaction(function () use ($request, $availability, $lock, $data, $date, $startHour, $hours) {
+        $session = DB::transaction(function () use ($request, $availability, $lock, $data, $date, $startHour, $hours, $courtIds) {
             $lock->hold();
 
-            $chosen = Court::query()->whereIn('id', $data['courts'])->get()->keyBy('id');
+            $chosen = Court::query()->whereIn('id', $courtIds)->get()->keyBy('id');
 
             foreach ($chosen as $court) {
                 if (! $availability->isFree($court->id, $date, $startHour, $hours)) {
@@ -89,7 +88,7 @@ class OpenPlayController extends Controller
                 'created_by' => $request->user()->id,
             ]);
 
-            $session->courts()->sync($data['courts']);
+            $session->courts()->sync($courtIds);
 
             return $session;
         });
@@ -98,12 +97,12 @@ class OpenPlayController extends Controller
             'date' => $session->session_date->toDateString(),
             'start_hour' => $session->start_hour,
             'hours' => $session->hours,
-            'courts' => $data['courts'],
+            'courts' => $courtIds,
             'fee' => (float) $session->fee,
         ]);
 
         return redirect()
-            ->route('open-play.show', $session)
+            ->route('open-play.index')
             ->with('status', 'Open play session started.');
     }
 

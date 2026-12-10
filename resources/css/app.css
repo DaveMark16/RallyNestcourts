@@ -661,6 +661,18 @@ a.rn-slot.free:hover {
 .rn-filters .rn-field input {
     font-size: 14px;
 }
+
+/* open play: the new session form sits on one row */
+.rn-op-form .rn-field {
+    min-width: 0;
+    flex: 1 1 140px;
+}
+.rn-op-form .rn-field-date {
+    flex: 1.2 1 170px;
+}
+.rn-op-form .rn-btn {
+    min-height: 42px;
+}
 .rn-mini {
     display: flex;
     align-items: center;

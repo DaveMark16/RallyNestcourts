@@ -1,113 +1,121 @@
 <x-staff-layout :title="__('Open play')">
     <div class="rn-page-head">
         <div>
-            <h1 class="rn-h1">{{ $date->isToday() ? "Open play" : $date->format('D, j M Y') }}</h1>
-            <p class="rn-sub">One session, many players. Four players per game, then they go to the back of the line.</p>
+            <h1 class="rn-h1">Open play</h1>
+            <p class="rn-sub">Drop-in sessions: players pay per head and take turns in doubles games</p>
         </div>
-        <span class="rn-badge green live">₱{{ number_format((float) $setting->open_play_fee) }} per player</span>
     </div>
 
-    <div class="rn-dates">
-        @foreach ($days as $day)
-            <a class="rn-date {{ $day->isSameDay($date) ? 'on' : '' }}"
-               href="{{ route('open-play.index', ['date' => $day->toDateString()]) }}">
-                <small>{{ $day->format('D') }}</small>
-                <b>{{ $day->format('j') }}</b>
-            </a>
-        @endforeach
-    </div>
+    <div class="rn-card">
+        <h3>New session</h3>
 
-    <div class="rn-split">
-        <div class="rn-card">
-            <h3>Sessions this day</h3>
+        @error('courts')
+            <div class="rn-err">{{ $message }}</div>
+        @enderror
 
-            @if ($sessions->isEmpty())
-                <p class="rn-note">No session yet. Start one on the right.</p>
-            @else
-                <table class="rn-table">
-                    <thead>
-                        <tr>
-                            <th>Time</th>
-                            <th>Courts</th>
-                            <th>Players</th>
-                            <th>Fee</th>
-                            <th>Status</th>
-                            <th></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach ($sessions as $session)
-                            <tr>
-                                <td>{{ hour_label($session->start_hour) }} · {{ $session->hours }} hr</td>
-                                <td>{{ $session->courts->pluck('name')->join(', ') }}</td>
-                                <td>{{ $session->players->count() }} / {{ $session->max_players }}</td>
-                                <td>₱{{ number_format((float) $session->fee, 2) }}</td>
-                                <td>
-                                    <span class="rn-badge {{ $session->status === 'open' ? 'green' : 'warn' }}">
-                                        {{ ucfirst($session->status) }}
-                                    </span>
-                                </td>
-                                <td>
-                                    <a class="rn-btn sm" href="{{ route('open-play.show', $session) }}">Open</a>
-                                </td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            @endif
-        </div>
+        <form method="POST" action="{{ route('open-play.store') }}" class="rn-filters rn-op-form">
+            @csrf
 
-        <aside class="rn-side-panel">
-            <h3>Start a session</h3>
+            <label class="rn-field rn-field-date">Date
+                <input type="date" name="date" min="{{ today()->toDateString() }}"
+                       value="{{ old('date', today()->toDateString()) }}" required>
+            </label>
 
-            @error('courts')
-                <div class="rn-err">{{ $message }}</div>
-            @enderror
+            <label class="rn-field">From
+                <select name="start_hour" required>
+                    @for ($hour = $setting->open_hour; $hour < $setting->close_hour; $hour++)
+                        <option value="{{ $hour }}" @selected((int) old('start_hour', 19) === $hour)>{{ hour_label($hour) }}</option>
+                    @endfor
+                </select>
+            </label>
 
-            <form method="POST" action="{{ route('open-play.store') }}" class="rn-form">
-                @csrf
-                <input type="hidden" name="date" value="{{ $date->toDateString() }}">
+            <label class="rn-field">To
+                <select name="end_hour" required>
+                    @for ($hour = $setting->open_hour + 1; $hour <= $setting->close_hour; $hour++)
+                        <option value="{{ $hour }}" @selected((int) old('end_hour', 22) === $hour)>{{ hour_label($hour) }}</option>
+                    @endfor
+                </select>
+            </label>
 
-                <label class="rn-field">Start time
-                    <select name="start_hour" required>
-                        @for ($hour = $setting->open_hour; $hour < $setting->close_hour; $hour++)
-                            <option value="{{ $hour }}">{{ hour_label($hour) }}</option>
-                        @endfor
-                    </select>
-                </label>
-
-                <label class="rn-field">Hours
-                    <select name="hours">
-                        @for ($i = 1; $i <= 6; $i++)
-                            <option value="{{ $i }}" @selected($i === 2)>{{ $i }} {{ $i === 1 ? 'hour' : 'hours' }}</option>
-                        @endfor
-                    </select>
-                </label>
-
-                <label class="rn-field">Courts
+            <label class="rn-field">Courts
+                <select name="courts" required>
+                    <option value="all" @selected(old('courts', 'all') === 'all')>All courts</option>
                     @foreach ($courts as $court)
-                        <label class="rn-check">
-                            <input type="checkbox" name="courts[]" value="{{ $court->id }}">
-                            <span>{{ $court->name }}</span>
-                        </label>
+                        <option value="{{ $court->id }}" @selected((string) old('courts') === (string) $court->id)>{{ $court->name }}</option>
                     @endforeach
-                </label>
+                </select>
+            </label>
 
-                <label class="rn-field">Fee per player (₱)
-                    <input type="number" name="fee" step="0.01" min="0"
-                           value="{{ number_format((float) $setting->open_play_fee, 2, '.', '') }}" required>
-                </label>
+            <label class="rn-field">Fee per player (₱)
+                <input type="number" name="fee" step="0.01" min="0" required
+                       value="{{ old('fee', rtrim(rtrim(number_format((float) $setting->open_play_fee, 2, '.', ''), '0'), '.')) }}">
+            </label>
 
-                <label class="rn-field">Max players
-                    <input type="number" name="max_players" min="4" max="100" value="24" required>
-                </label>
+            <label class="rn-field">Max players
+                <input type="number" name="max_players" min="4" max="100" required
+                       value="{{ old('max_players', 24) }}">
+            </label>
 
-                <label class="rn-field">Notes (optional)
-                    <input type="text" name="notes" maxlength="500">
-                </label>
+            <button type="submit" class="rn-btn primary">Add session</button>
+        </form>
 
-                <button type="submit" class="rn-btn primary">Start session</button>
-            </form>
-        </aside>
+        <p class="rn-note">The session's courts and hours close for bookings, so nobody can book over it.</p>
+    </div>
+
+    <div class="rn-card">
+        <div class="rn-table-scroll">
+            <table class="rn-table">
+                <thead>
+                    <tr>
+                        <th>Session</th>
+                        <th>Date</th>
+                        <th>Time</th>
+                        <th>Courts</th>
+                        <th>Fee</th>
+                        <th>Players</th>
+                        <th>Games</th>
+                        <th>Status</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse ($sessions as $session)
+                        @php
+                            $status = match ($session->status) {
+                                'open' => 'Scheduled',
+                                'closed' => 'Closed',
+                                default => 'Cancelled',
+                            };
+                            $allCourts = $session->courts->count() === $courts->count();
+                            $fee = rtrim(rtrim(number_format((float) $session->fee, 2, '.', ''), '0'), '.');
+                        @endphp
+                        <tr>
+                            <td><a class="rn-link" href="{{ route('open-play.show', $session) }}">OPS-{{ $session->id }}</a></td>
+                            <td>{{ $session->session_date->format('D j M') }}</td>
+                            <td>{{ hour_label($session->start_hour) }} to {{ hour_label($session->start_hour + $session->hours) }}</td>
+                            <td>{{ $allCourts ? 'All courts' : $session->courts->pluck('name')->join(', ') }}</td>
+                            <td>₱{{ $fee }}</td>
+                            <td>{{ $session->players->count() }} / {{ $session->max_players }}</td>
+                            <td>{{ $session->games_count }}</td>
+                            <td><span class="rn-badge">{{ $status }}</span></td>
+                            <td>
+                                @if ($session->status === 'open')
+                                    <form method="POST" action="{{ route('open-play.close', $session) }}"
+                                          onsubmit="return confirm('Cancel this session?')">
+                                        @csrf
+                                        <input type="hidden" name="status" value="cancelled">
+                                        <button type="submit" class="rn-btn sm">Cancel</button>
+                                    </form>
+                                @endif
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="9" class="rn-note">No session yet. Add one above.</td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
     </div>
 </x-staff-layout>
