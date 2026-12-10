@@ -225,7 +225,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (array_reverse($series) as $point)
+                        @forelse (collect(array_reverse($series))->filter(fn (array $point) => $point['total'] > 0) as $point)
                             <tr>
                                 <td>{{ $point['full'] }}</td>
                                 <td class="r">₱{{ number_format($point['online'], 0) }}</td>
@@ -235,7 +235,11 @@
                                 <td class="r">₱{{ number_format($point['reschedule'], 0) }}</td>
                                 <td class="r"><b>₱{{ number_format($point['total'], 0) }}</b></td>
                             </tr>
-                        @endforeach
+                        @empty
+                            <tr>
+                                <td colspan="7" class="rn-note">No sale for these dates.</td>
+                            </tr>
+                        @endforelse
                     </tbody>
                 </table>
             </div>
