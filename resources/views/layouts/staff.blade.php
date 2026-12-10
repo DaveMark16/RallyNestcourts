@@ -16,6 +16,7 @@
         ['label' => 'Reschedule requests', 'route' => 'reschedules.index', 'roles' => ['owner', 'manager'], 'badge' => $pendingReschedules],
         ['label' => 'POS', 'route' => 'pos.index', 'roles' => ['owner', 'manager', 'onsite_manager']],
         ['label' => 'Inventory', 'route' => 'inventory.index', 'roles' => ['owner', 'manager', 'onsite_manager']],
+        ['label' => 'Walk-in reschedule', 'route' => 'walkin-reschedule.index', 'roles' => ['onsite_manager']],
         ['label' => 'Sales report', 'route' => 'reports.sales', 'roles' => ['owner', 'manager']],
         ['label' => 'Supply report', 'route' => 'reports.supplies', 'roles' => ['owner', 'manager']],
         ['label' => 'Audit log', 'route' => 'audit.index', 'roles' => ['owner', 'manager']],

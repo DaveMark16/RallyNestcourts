@@ -8,7 +8,10 @@
             <h1 class="rn-h1">{{ $date->isToday() ? "Today's courts" : $date->format('D, j M Y') }}</h1>
             <p class="rn-sub">Pick a free slot to record a walk-in. Online and walk-in share one schedule.</p>
         </div>
-        <span class="rn-badge green live">₱{{ number_format((float) $setting->court_rate) }} per hour</span>
+        <div class="rn-head-actions">
+            <a class="rn-btn" href="{{ route('walkin-reschedule.index') }}">Walk-in reschedule</a>
+            <span class="rn-badge green live">₱{{ number_format((float) $setting->court_rate) }} per hour</span>
+        </div>
     </div>
 
     <div class="rn-dates">

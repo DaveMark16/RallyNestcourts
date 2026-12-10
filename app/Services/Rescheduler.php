@@ -21,18 +21,20 @@ class Rescheduler
     /**
      * Staff move, approved at once. The fee is charged through the POS.
      */
-    public function moveNow(Booking $booking, CarbonInterface $date, int $startHour, string $reason, ?string $note, User $staff): RescheduleRequest
+    public function moveNow(Booking $booking, CarbonInterface $date, int $startHour, string $reason, ?string $note, User $staff, ?int $courtId = null): RescheduleRequest
     {
-        return DB::transaction(function () use ($booking, $date, $startHour, $reason, $note, $staff) {
+        return DB::transaction(function () use ($booking, $date, $startHour, $reason, $note, $staff, $courtId) {
             $this->lock->hold();
 
-            $this->ensureFree($booking, $date, $startHour);
+            $courtId ??= $booking->court_id;
+
+            $this->ensureFree($booking, $date, $startHour, $courtId);
 
             $from = slot_label($booking->booking_date, $booking->start_hour);
 
             $request = RescheduleRequest::create([
                 'booking_id' => $booking->id,
-                'court_id' => $booking->court_id,
+                'court_id' => $courtId,
                 'requested_date' => $date->toDateString(),
                 'requested_start_hour' => $startHour,
                 'requested_hours' => $booking->hours,
@@ -156,9 +158,9 @@ class Rescheduler
      * The requested time must be free. The booking itself is ignored,
      * because it holds the old time until this move completes.
      */
-    private function ensureFree(Booking $booking, CarbonInterface $date, int $startHour): void
+    private function ensureFree(Booking $booking, CarbonInterface $date, int $startHour, ?int $courtId = null): void
     {
-        if (! $this->availability->isFree($booking->court_id, $date, $startHour, $booking->hours, $booking->id)) {
+        if (! $this->availability->isFree($courtId ?? $booking->court_id, $date, $startHour, $booking->hours, $booking->id)) {
             throw ValidationException::withMessages([
                 'slot' => 'That time is not free. Pick another time.',
             ]);

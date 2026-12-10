@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Booking;
 use App\Models\RescheduleRequest;
 use App\Models\Setting;
+use App\Services\Availability;
 use App\Services\Rescheduler;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -167,6 +168,112 @@ class RescheduleController extends Controller
         return redirect()
             ->route('reschedules.index')
             ->with('status', 'Request declined. The booking stays where it is.');
+    }
+
+    /**
+     * Desk screen: find a paid booking and move it for a customer at the counter.
+     */
+    public function walkIn(Request $request, Availability $availability): View
+    {
+        $reference = strtoupper(trim((string) $request->input('reference', '')));
+        $booking = null;
+        $lookupError = null;
+
+        if ($reference !== '') {
+            $booking = Booking::query()
+                ->with('court')
+                ->whereRaw('upper(reference) = ?', [$reference])
+                ->first();
+
+            if (! $booking) {
+                $lookupError = 'No booking with that reference.';
+            } elseif ($booking->status !== 'paid') {
+                $lookupError = 'Only paid bookings can be moved here.';
+                $booking = null;
+            } elseif ($booking->booking_date->lt(today())) {
+                $lookupError = 'That booking is already in the past.';
+                $booking = null;
+            }
+        }
+
+        $date = $request->filled('date')
+            ? Carbon::parse((string) $request->input('date'))->startOfDay()
+            : ($booking?->booking_date ?? today());
+
+        $data = $booking ? $availability->forDate($date) : null;
+
+        $courtId = $request->filled('court') ? (int) $request->input('court') : null;
+        $startHour = $request->filled('start') ? (int) $request->input('start') : null;
+        $selected = null;
+        $slotError = null;
+
+        if ($booking && $courtId !== null && $startHour !== null) {
+            if ($availability->isFree($courtId, $date, $startHour, $booking->hours, $booking->id)) {
+                $selected = ['court_id' => $courtId, 'hour' => $startHour];
+            } else {
+                $slotError = 'That time is not free. Pick another time.';
+            }
+        }
+
+        return view('reschedules.walk-in', [
+            'reference' => $reference,
+            'booking' => $booking,
+            'lookupError' => $lookupError,
+            'date' => $date,
+            'courts' => $data['courts'] ?? collect(),
+            'hours' => $data['hours'] ?? [],
+            'grid' => $data['grid'] ?? [],
+            'selected' => $selected,
+            'slotError' => $slotError,
+            'fee' => (float) Setting::current()->reschedule_fee,
+            'days' => collect(range(0, 6))->map(fn (int $offset) => today()->addDays($offset)),
+        ]);
+    }
+
+    /**
+     * Desk screen: move the booking now and put the fee in the POS cart.
+     */
+    public function sendWalkIn(Request $request, Rescheduler $rescheduler): RedirectResponse
+    {
+        $data = $request->validate([
+            'reference' => ['required', 'string', 'max:20'],
+            'date' => ['required', 'date', 'after_or_equal:today'],
+            'court_id' => ['required', 'integer', 'exists:courts,id'],
+            'start_hour' => ['required', 'integer', 'min:0', 'max:23'],
+        ]);
+
+        $booking = Booking::query()
+            ->with('court')
+            ->whereRaw('upper(reference) = ?', [strtoupper(trim($data['reference']))])
+            ->first();
+
+        if (! $booking) {
+            return back()->withErrors(['reference' => 'No booking with that reference.']);
+        }
+
+        if ($booking->status !== 'paid') {
+            return back()->withErrors(['reference' => 'Only paid bookings can be moved here.']);
+        }
+
+        $from = slot_label($booking->booking_date, $booking->start_hour);
+
+        $rescheduler->moveNow(
+            $booking,
+            Carbon::parse($data['date'])->startOfDay(),
+            (int) $data['start_hour'],
+            'other',
+            'Walk-in reschedule at the counter',
+            $request->user(),
+            (int) $data['court_id'],
+        );
+
+        $fee = $this->addFeeToCart($booking);
+
+        return redirect()
+            ->route('pos.index')
+            ->with('status', 'Booking '.$booking->reference.' moved from '.$from
+                .' to '.slot_label($booking->booking_date, $booking->start_hour)
+                .'. The ₱'.number_format($fee, 2).' reschedule fee is in the cart.');
     }
 
     /**

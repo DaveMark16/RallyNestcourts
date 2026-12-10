@@ -37,6 +37,8 @@ Route::middleware('auth')->group(function () {
     Route::middleware('role:owner,manager,onsite_manager')->group(function () {
         Route::get('/courts', [CourtScheduleController::class, 'index'])->name('courts.index');
         Route::post('/walk-in', [WalkInController::class, 'store'])->name('walkin.store');
+        Route::get('/walk-in-reschedule', [RescheduleController::class, 'walkIn'])->name('walkin-reschedule.index');
+        Route::post('/walk-in-reschedule', [RescheduleController::class, 'sendWalkIn'])->name('walkin-reschedule.send');
         Route::post('/bookings/{booking}/move', [RescheduleController::class, 'move'])->name('bookings.move');
         Route::post('/courts/block', [CourtBlockController::class, 'store'])->name('blocks.store');
         Route::delete('/courts/block/{courtBlock}', [CourtBlockController::class, 'destroy'])->name('blocks.destroy');
