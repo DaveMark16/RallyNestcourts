@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\Booking;
-use App\Models\Setting;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
@@ -13,7 +12,7 @@ use Illuminate\Support\Facades\DB;
  */
 class Booker
 {
-    public function __construct(private Availability $availability) {}
+    public function __construct(private Availability $availability, private BookingLock $lock) {}
 
     /**
      * Create the booking only when the whole range is still free.
@@ -30,12 +29,7 @@ class Booker
         string $referencePrefix,
     ): ?Booking {
         return DB::transaction(function () use ($courtId, $date, $startHour, $hours, $attributes, $referencePrefix) {
-            // Every booking waits on this one row. The second request sees the
-            // first booking after it commits, so the free check cannot pass twice.
-            Setting::query()
-                ->whereKey($this->availability->setting()->getKey())
-                ->lockForUpdate()
-                ->first();
+            $this->lock->hold();
 
             if (! $this->availability->isFree($courtId, $date, $startHour, $hours)) {
                 return null;

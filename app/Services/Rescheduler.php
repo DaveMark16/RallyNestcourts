@@ -16,18 +16,20 @@ use Illuminate\Validation\ValidationException;
  */
 class Rescheduler
 {
-    public function __construct(private Availability $availability) {}
+    public function __construct(private Availability $availability, private BookingLock $lock) {}
 
     /**
      * Staff move, approved at once. The fee is charged through the POS.
      */
     public function moveNow(Booking $booking, CarbonInterface $date, int $startHour, string $reason, ?string $note, User $staff): RescheduleRequest
     {
-        $this->ensureFree($booking, $date, $startHour);
+        return DB::transaction(function () use ($booking, $date, $startHour, $reason, $note, $staff) {
+            $this->lock->hold();
 
-        $from = slot_label($booking->booking_date, $booking->start_hour);
+            $this->ensureFree($booking, $date, $startHour);
 
-        return DB::transaction(function () use ($booking, $date, $startHour, $reason, $note, $staff, $from) {
+            $from = slot_label($booking->booking_date, $booking->start_hour);
+
             $request = RescheduleRequest::create([
                 'booking_id' => $booking->id,
                 'court_id' => $booking->court_id,
@@ -85,15 +87,22 @@ class Rescheduler
 
     public function approve(RescheduleRequest $request, User $staff, ?string $note = null): void
     {
-        $booking = $request->booking;
+        DB::transaction(function () use ($request, $staff, $note) {
+            $this->lock->hold();
 
-        if ($request->status !== 'pending' || ! $booking) {
-            throw ValidationException::withMessages(['request' => 'This request is already decided.']);
-        }
+            // Read the request again under the lock, so a second click on
+            // Approve cannot move the same booking twice.
+            RescheduleRequest::query()->whereKey($request->getKey())->lockForUpdate()->first();
+            $request->refresh();
 
-        $this->ensureFree($booking, $request->requested_date, $request->requested_start_hour);
+            $booking = $request->booking;
 
-        DB::transaction(function () use ($booking, $request, $staff, $note) {
+            if ($request->status !== 'pending' || ! $booking) {
+                throw ValidationException::withMessages(['request' => 'This request is already decided.']);
+            }
+
+            $this->ensureFree($booking, $request->requested_date, $request->requested_start_hour);
+
             $request->update([
                 'status' => 'approved',
                 'staff_note' => $note ?: $request->staff_note,
