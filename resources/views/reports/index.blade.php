@@ -203,6 +203,42 @@
             @endif
         </div>
 
+        <div class="rn-card">
+            <div class="rn-kv">
+                <h3>{{ $period === 'monthly' ? 'Monthly breakdown' : 'Daily breakdown' }}</h3>
+                <span class="rn-note">Latest first</span>
+            </div>
+
+            <div class="rn-table-scroll rows">
+                <table class="rn-table">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th class="r">Online bookings</th>
+                            <th class="r">Walk-ins</th>
+                            <th class="r">Open play</th>
+                            <th class="r">Item sales</th>
+                            <th class="r">Reschedule fees</th>
+                            <th class="r">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (array_reverse($series) as $point)
+                            <tr>
+                                <td>{{ $point['full'] }}</td>
+                                <td class="r">₱{{ number_format($point['online'], 0) }}</td>
+                                <td class="r">₱{{ number_format($point['walkins'], 0) }}</td>
+                                <td class="r">₱{{ number_format($point['openPlay'], 0) }}</td>
+                                <td class="r">₱{{ number_format($point['items'], 0) }}</td>
+                                <td class="r">₱{{ number_format($point['reschedule'], 0) }}</td>
+                                <td class="r"><b>₱{{ number_format($point['total'], 0) }}</b></td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
         <div class="rn-row">
             <div class="rn-card">
                 <h3>Receipts</h3>

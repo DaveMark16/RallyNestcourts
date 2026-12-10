@@ -99,7 +99,14 @@ class ReportController extends Controller
 
         $online = (float) $onlineRows->sum(fn (Booking $booking) => (float) $booking->amount);
 
-        $series = $this->series($from, $to, $period, (clone $base)->get(['sold_at', 'total']), $onlineRows);
+        $lineRows = SaleLine::query()
+            ->join('sales', 'sales.id', '=', 'sale_lines.sale_id')
+            ->whereBetween('sales.sold_at', [$from, $to])
+            ->selectRaw('sales.sold_at as sold_at, sale_lines.kind as kind, sum(sale_lines.line_total) as total')
+            ->groupBy('sales.sold_at', 'sale_lines.kind')
+            ->get();
+
+        $series = $this->series($from, $to, $period, $lineRows, $onlineRows);
         $latest = $series === [] ? null : $series[array_key_last($series)];
 
         return [
@@ -129,13 +136,13 @@ class ReportController extends Controller
     }
 
     /**
-     * One bar per day or per month, counter sales plus online bookings.
+     * One row per day or per month: where the money came from and the total.
      *
-     * @param  Collection<int, Sale>  $sales
+     * @param  Collection<int, SaleLine>  $lines
      * @param  Collection<int, Booking>  $online
-     * @return list<array{label: string, full: string, total: float}>
+     * @return list<array<string, mixed>>
      */
-    private function series(Carbon $from, Carbon $to, string $period, Collection $sales, Collection $online): array
+    private function series(Carbon $from, Carbon $to, string $period, Collection $lines, Collection $online): array
     {
         $keys = [];
         $cursor = $from->copy()->startOfDay();
@@ -147,6 +154,11 @@ class ReportController extends Controller
                 $keys[$cursor->format('Y-m')] = [
                     'label' => $cursor->format('M'),
                     'full' => $cursor->format('M Y'),
+                    'online' => 0.0,
+                    'walkins' => 0.0,
+                    'openPlay' => 0.0,
+                    'items' => 0.0,
+                    'reschedule' => 0.0,
                     'total' => 0.0,
                 ];
                 $cursor->addMonthNoOverflow();
@@ -156,20 +168,36 @@ class ReportController extends Controller
                 $keys[$cursor->format('Y-m-d')] = [
                     'label' => (string) $cursor->day,
                     'full' => $cursor->format('D, j M'),
+                    'online' => 0.0,
+                    'walkins' => 0.0,
+                    'openPlay' => 0.0,
+                    'items' => 0.0,
+                    'reschedule' => 0.0,
                     'total' => 0.0,
                 ];
                 $cursor->addDay();
             }
         }
 
-        foreach ($sales as $sale) {
-            $key = $period === 'monthly'
-                ? $sale->sold_at->format('Y-m')
-                : $sale->sold_at->toDateString();
+        foreach ($lines as $line) {
+            $soldAt = Carbon::parse($line->sold_at);
+            $key = $period === 'monthly' ? $soldAt->format('Y-m') : $soldAt->toDateString();
 
-            if (isset($keys[$key])) {
-                $keys[$key]['total'] += (float) $sale->total;
+            if (! isset($keys[$key])) {
+                continue;
             }
+
+            $amount = (float) $line->total;
+
+            match ($line->kind) {
+                'court_fee' => $keys[$key]['walkins'] += $amount,
+                'open_play_fee' => $keys[$key]['openPlay'] += $amount,
+                'item' => $keys[$key]['items'] += $amount,
+                'reschedule_fee' => $keys[$key]['reschedule'] += $amount,
+                default => null,
+            };
+
+            $keys[$key]['total'] += $amount;
         }
 
         foreach ($online as $booking) {
@@ -177,9 +205,13 @@ class ReportController extends Controller
                 ? $booking->booking_date->format('Y-m')
                 : $booking->booking_date->toDateString();
 
-            if (isset($keys[$key])) {
-                $keys[$key]['total'] += (float) $booking->amount;
+            if (! isset($keys[$key])) {
+                continue;
             }
+
+            $amount = (float) $booking->amount;
+            $keys[$key]['online'] += $amount;
+            $keys[$key]['total'] += $amount;
         }
 
         return array_values($keys);
