@@ -12,77 +12,197 @@
             <h1 class="rn-h1">Dashboard</h1>
             <p class="rn-sub">Welcome, {{ $user->name }}. {{ $style }}</p>
         </div>
-        <span class="rn-badge green live">{{ now()->format('D, j M Y') }}</span>
+        <div class="rn-head-actions">
+            <span class="rn-badge green live">{{ now()->format('D, j M Y') }}</span>
+            <a class="rn-btn" href="{{ route('reports.sales') }}">View reports</a>
+        </div>
     </div>
 
     <div class="rn-cards">
         <div class="rn-card">
-            <span class="rn-label">Courts</span>
-            <span class="rn-value">{{ $courts->count() }}</span>
-            <span class="rn-note">{{ $courts->pluck('name')->join(', ') }}</span>
+            <span class="rn-label">Today's bookings</span>
+            <span class="rn-value">{{ $todayBookings }}</span>
+            <span class="rn-note">{{ $onlineBookings }} online · {{ $walkInBookings }} walk-in</span>
         </div>
 
         <div class="rn-card">
-            <span class="rn-label">Rate per hour</span>
-            <span class="rn-value">₱{{ number_format((float) $setting->court_rate) }}</span>
-            <span class="rn-note">Open play ₱{{ number_format((float) $setting->open_play_fee) }} per player</span>
+            <span class="rn-label">Today's sales</span>
+            <span class="rn-value">₱{{ number_format($todaySales, 2) }}</span>
+            <span class="rn-note">Court fees, items and fees</span>
         </div>
 
         <div class="rn-card">
-            <span class="rn-label">Open hours</span>
-            <span class="rn-value">{{ hour_label($setting->open_hour) }}</span>
-            <span class="rn-note">Closes {{ hour_label($setting->close_hour) }}</span>
+            <span class="rn-label">Reschedule requests</span>
+            <span class="rn-value">{{ $pendingRequests }}</span>
+            <span class="rn-note">Waiting for review</span>
         </div>
 
         <div class="rn-card">
-            <span class="rn-label">Reschedule fee</span>
-            <span class="rn-value">₱{{ number_format((float) $setting->reschedule_fee) }}</span>
-            <span class="rn-note">Charged when a booking moves</span>
+            <span class="rn-label">Low-stock items</span>
+            <span class="rn-value">{{ $lowStock->count() }}</span>
+            <span class="rn-note">{{ $lowStock->pluck('name')->join(', ') ?: 'All stocked' }}</span>
         </div>
     </div>
 
-    <div class="rn-row">
-        <div class="rn-card">
-            <h3>Today</h3>
-            <p class="rn-note">
-                @if ($todayBookings === 0)
-                    No bookings yet today.
+    <div class="rn-dash">
+        <div class="rn-dash-main">
+            <div class="rn-card">
+                <div class="rn-kv">
+                    <h3>Sales, last 14 days</h3>
+                    <span class="rn-note">
+                        ₱{{ number_format($chartTotal, 2) }}
+                        @if ($change !== null)
+                            · {{ $change >= 0 ? '+' : '−' }}{{ abs($change) }}% vs the 14 days before
+                        @else
+                            · no sales in the 14 days before
+                        @endif
+                    </span>
+                </div>
+
+                @if ($chartTotal > 0)
+                    <div class="rn-bars">
+                        @foreach ($days as $day)
+                            <div class="rn-bar-wrap"
+                                 title="{{ $day['date']->format('D, j M') }}: ₱{{ number_format($day['total'], 2) }}">
+                                <span class="rn-bar {{ $loop->last ? 'now' : '' }}"
+                                      style="height: {{ $day['total'] > 0 ? max(2, round($day['total'] / $chartMax * 100)) : 0 }}%"></span>
+                            </div>
+                        @endforeach
+                    </div>
+
+                    <div class="rn-bar-axis">
+                        <span>{{ $days->first()['label'] }}</span>
+                        <span>Today</span>
+                    </div>
                 @else
-                    {{ $todayBookings }} {{ $todayBookings === 1 ? 'booking' : 'bookings' }} today.
+                    <p class="rn-note">No sales in the last 14 days.</p>
                 @endif
-            </p>
-            <div class="rn-kv">
-                <span>Courts open</span>
-                <span>{{ $courts->count() }} of {{ $courts->count() }}</span>
             </div>
-            <div class="rn-kv">
-                <span>First hour</span>
-                <span>{{ hour_label($setting->open_hour) }}</span>
+
+            <div class="rn-card">
+                <div class="rn-kv">
+                    <h3>Today on the courts</h3>
+                    <span class="rn-note">{{ $usedPercent }}% of court hours in use</span>
+                </div>
+
+                <div class="rn-tl">
+                    @foreach ($courtRows as $row)
+                        <div class="rn-tl-row">
+                            <span class="rn-tl-name"><x-court-mark />{{ $row['court']->name }}</span>
+                            <div class="rn-tl-cells">
+                                @foreach ($row['cells'] as $cell)
+                                    <span class="rn-tl-cell {{ $cell['state'] }}"
+                                          title="{{ hour_label($cell['hour']) }} · {{ $cell['text'] }}"></span>
+                                @endforeach
+                                @if ($nowLeft !== null)
+                                    <i class="rn-tl-now" style="left: {{ $nowLeft }}%"></i>
+                                @endif
+                            </div>
+                            <span class="rn-tl-used">{{ $row['used'] }} of {{ count($row['cells']) }} hrs</span>
+                        </div>
+                    @endforeach
+                </div>
+
+                <div class="rn-legend">
+                    <span><i class="rn-sw booked"></i>Booked</span>
+                    <span><i class="rn-sw openplay"></i>Open play</span>
+                    <span><i class="rn-sw"></i>Free</span>
+                    <span><i class="rn-sw blocked"></i>Unavailable</span>
+                    @if ($nowLeft !== null)
+                        <span><i class="rn-sw now"></i>Now</span>
+                    @endif
+                </div>
             </div>
-            <div class="rn-kv">
-                <span>Last hour</span>
-                <span>{{ hour_label($setting->close_hour) }}</span>
+
+            <div class="rn-card">
+                <div class="rn-kv">
+                    <h3>Recent activity</h3>
+                    <a class="rn-btn sm" href="{{ route('audit.index') }}">All logs</a>
+                </div>
+
+                @forelse ($recent as $log)
+                    <div class="rn-activity">
+                        <span class="rn-note">{{ $log->created_at->format('j M, g:i A') }} · {{ $log->actor_label ?? 'Guest' }}</span>
+                        <b>{{ ucfirst(str_replace(['.', '_'], ' ', $log->action)) }}</b>
+                        {{ $log->record_type }}@if ($log->record_id) #{{ $log->record_id }}@endif
+                        @if ($log->details)
+                            <span class="rn-note">
+                                {{ collect($log->details)->take(2)->map(fn ($value, $key) => $key.': '.(is_array($value) ? json_encode($value) : $value))->join(' · ') }}
+                            </span>
+                        @endif
+                    </div>
+                @empty
+                    <p class="rn-note">No activity yet.</p>
+                @endforelse
+            </div>
+
+            <div class="rn-card">
+                <h3>Business</h3>
+                <div class="rn-kv">
+                    <span>Name</span>
+                    <span>RallyNest Courts</span>
+                </div>
+                <div class="rn-kv">
+                    <span>Where</span>
+                    <span>Baguio District, Davao City</span>
+                </div>
+                <div class="rn-kv">
+                    <span>Rate per hour</span>
+                    <span>₱{{ number_format((float) $setting->court_rate) }}</span>
+                </div>
+                <div class="rn-kv">
+                    <span>Open play</span>
+                    <span>₱{{ number_format((float) $setting->open_play_fee) }} per player</span>
+                </div>
+                <div class="rn-kv">
+                    <span>Open hours</span>
+                    <span>{{ hour_label($setting->open_hour) }} to {{ hour_label($setting->close_hour) }}</span>
+                </div>
+                <div class="rn-kv">
+                    <span>Staff accounts</span>
+                    <span>{{ $staffCount }}</span>
+                </div>
             </div>
         </div>
 
-        <div class="rn-card">
-            <h3>Business</h3>
-            <div class="rn-kv">
-                <span>Name</span>
-                <span>RallyNest Courts</span>
+        <aside class="rn-side-panel">
+            <h3>Needs attention</h3>
+
+            @if ($pendingRequests > 0)
+                <div class="rn-attention">
+                    <span>{{ $pendingRequests }} reschedule {{ $pendingRequests === 1 ? 'request' : 'requests' }} waiting</span>
+                    <a class="rn-btn sm" href="{{ route('reschedules.index') }}">Review</a>
+                </div>
+            @endif
+
+            @foreach ($sessions as $session)
+                <div class="rn-attention">
+                    <span>
+                        Open play {{ hour_label($session->start_hour) }} to {{ hour_label($session->start_hour + $session->hours) }}:
+                        {{ $session->players_count }} of {{ $session->max_players }} players
+                    </span>
+                    <a class="rn-btn sm" href="{{ route('open-play.show', $session) }}">Open play</a>
+                </div>
+            @endforeach
+
+            @foreach ($lowStock as $item)
+                <div class="rn-attention">
+                    <span>{{ $item->name }}: {{ $item->stock }} left</span>
+                    <a class="rn-btn sm" href="{{ route('inventory.index') }}">Inventory</a>
+                </div>
+            @endforeach
+
+            @if ($cartCount > 0)
+                <div class="rn-attention">
+                    <span>Unfinished sale in POS ({{ $cartCount }} {{ $cartCount === 1 ? 'line' : 'lines' }})</span>
+                    <a class="rn-btn sm" href="{{ route('pos.index') }}">POS</a>
+                </div>
+            @endif
+
+            <div class="rn-attention">
+                <span>Raining? Move affected bookings</span>
+                <a class="rn-btn sm" href="{{ route('courts.index') }}">Courts</a>
             </div>
-            <div class="rn-kv">
-                <span>Where</span>
-                <span>Baguio District, Davao City</span>
-            </div>
-            <div class="rn-kv">
-                <span>Staff accounts</span>
-                <span>{{ $staffCount }}</span>
-            </div>
-            <div class="rn-kv">
-                <span>Motto</span>
-                <span>Play, Rally, Connect</span>
-            </div>
-        </div>
+        </aside>
     </div>
 </x-staff-layout>
