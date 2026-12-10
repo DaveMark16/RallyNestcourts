@@ -45,14 +45,6 @@
         </a>
         <b>RallyNest Courts</b>
         <span class="rn-top-sub">{{ $roleLabel }}</span>
-
-        <div class="rn-top-right">
-            <span>{{ $user->name }}</span>
-            <form method="POST" action="{{ route('logout') }}">
-                @csrf
-                <button type="submit" class="rn-btn sm">Sign out</button>
-            </form>
-        </div>
     </header>
 
     <div class="rn-staff">
@@ -78,9 +70,12 @@
 
             <div class="rn-user">
                 <span class="rn-avatar" aria-hidden="true"></span>
-                <div>
-                    <b>{{ $user->name }}</b>
-                    <span>{{ $roleLabel }}</span>
+                <div class="rn-user-info">
+                    <b>{{ $roleLabel }}</b>
+                    <form method="POST" action="{{ route('logout') }}">
+                        @csrf
+                        <button type="submit" class="rn-user-out">Sign out</button>
+                    </form>
                 </div>
             </div>
         </aside>

@@ -147,14 +147,33 @@ body.rn-body {
     background: var(--rn-raised);
     flex: none;
 }
+.rn-user-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
 .rn-user b {
     display: block;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 500;
 }
 .rn-user span {
     font-size: 12px;
     color: var(--rn-t3);
+}
+.rn-user-out {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: 13px;
+    color: var(--rn-t3);
+    text-align: left;
+    cursor: pointer;
+}
+.rn-user-out:hover {
+    color: var(--rn-t1);
+    text-decoration: underline;
 }
 
 /* page area */
