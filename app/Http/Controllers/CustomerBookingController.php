@@ -7,6 +7,7 @@ use App\Models\Booking;
 use App\Models\Court;
 use App\Models\Setting;
 use App\Services\Availability;
+use App\Services\Booker;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -85,7 +86,7 @@ class CustomerBookingController extends Controller
      * Online payment is not connected yet, so the booking is confirmed at once.
      * When PayMongo is added, this becomes a pending booking plus a checkout page.
      */
-    public function store(Request $request, Availability $availability): RedirectResponse
+    public function store(Request $request, Availability $availability, Booker $booker): RedirectResponse
     {
         $data = $request->validate([
             'court_id' => ['required', 'integer', 'exists:courts,id'],
@@ -102,26 +103,28 @@ class CustomerBookingController extends Controller
 
         $date = Carbon::parse($data['date'])->startOfDay();
 
-        if (! $availability->isFree((int) $data['court_id'], $date, (int) $data['start_hour'], (int) $data['hours'])) {
+        $booking = $booker->create(
+            (int) $data['court_id'],
+            $date,
+            (int) $data['start_hour'],
+            (int) $data['hours'],
+            [
+                'customer_name' => $data['name'],
+                'customer_mobile' => $data['mobile'],
+                'customer_email' => $data['email'] ?? null,
+                'source' => 'online',
+                'status' => 'paid',
+                'amount' => $availability->priceFor((int) $data['hours']),
+                'paid_at' => now(),
+            ],
+            'RN',
+        );
+
+        if (! $booking) {
             return back()
                 ->withInput()
                 ->withErrors(['slot' => 'That slot was just booked. Please pick another time.']);
         }
-
-        $booking = Booking::create([
-            'reference' => Booking::nextReference('RN'),
-            'customer_name' => $data['name'],
-            'customer_mobile' => $data['mobile'],
-            'customer_email' => $data['email'] ?? null,
-            'court_id' => $data['court_id'],
-            'booking_date' => $date,
-            'start_hour' => $data['start_hour'],
-            'hours' => $data['hours'],
-            'source' => 'online',
-            'status' => 'paid',
-            'amount' => $availability->priceFor((int) $data['hours']),
-            'paid_at' => now(),
-        ]);
 
         AuditLog::record('booking.created', $booking, [
             'reference' => $booking->reference,
