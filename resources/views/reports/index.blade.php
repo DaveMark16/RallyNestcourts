@@ -3,6 +3,8 @@
     $exportQuery = $tabQuery + ['type' => $type, 'export' => 'csv'];
     $step = count($series ?? []) > 12 ? (int) ceil(count($series) / 12) : 1;
     $chartTitle = $period === 'monthly' ? 'Sales per month' : 'Sales per day';
+    $axis = chart_axis((float) $seriesMax);
+    $axisTop = max(1, $axis['top']);
 @endphp
 
 <x-staff-layout :title="__('Reports')">
@@ -177,17 +179,17 @@
             @else
                 <div class="rn-chart-wrap">
                     <div class="rn-chart-y">
-                        <span>₱{{ number_format($seriesMax, 0) }}</span>
-                        <span>₱{{ number_format($seriesMax / 2, 0) }}</span>
-                        <span>₱0</span>
+                        @foreach ($axis['ticks'] as $tick)
+                            <span>₱{{ number_format($tick, 0) }}</span>
+                        @endforeach
                     </div>
 
                     <div class="rn-chart-plot">
-                        <div class="rn-chart">
+                        <div class="rn-chart" style="--lines: {{ $axis['divisions'] }}">
                             @foreach ($series as $point)
                                 <div class="rn-chart-col {{ $loop->last ? 'now' : '' }}">
                                     <div class="rn-chart-bar"
-                                         style="height: {{ max(2, (int) round($point['total'] / $seriesMax * 100)) }}%"
+                                         style="height: {{ max(2, (int) round($point['total'] / $axisTop * 100)) }}%"
                                          title="{{ $point['full'] }}: ₱{{ number_format($point['total'], 2) }}"></div>
                                 </div>
                             @endforeach

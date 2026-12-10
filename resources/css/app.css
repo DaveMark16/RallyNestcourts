@@ -960,6 +960,11 @@ a.rn-slot.free:hover {
     padding-top: 8px;
     border-bottom: 1px solid var(--rn-line);
     overflow: hidden;
+    background-image: repeating-linear-gradient(
+        to top,
+        var(--rn-line) 0 1px,
+        transparent 1px calc(100% / var(--lines, 4))
+    );
 }
 .rn-chart-col {
     flex: 1;
@@ -1006,7 +1011,7 @@ a.rn-slot.free:hover {
 }
 .rn-chart-y {
     flex: none;
-    min-width: 48px;
+    min-width: 56px;
     height: 220px;
     padding-top: 8px;
     display: flex;
@@ -1015,6 +1020,7 @@ a.rn-slot.free:hover {
     font-size: 12px;
     color: var(--rn-t3);
     text-align: right;
+    line-height: 1;
 }
 .rn-chart-plot {
     flex: 1;

@@ -1,5 +1,6 @@
 @php
-    $chartTop = $chartMax > 0 ? (float) (ceil($chartMax / 1000) * 1000) : 0;
+    $axis = chart_axis((float) $chartMax);
+    $chartTop = max(1, $axis['top']);
 @endphp
 
 <x-staff-layout :title="__('Dashboard')">
@@ -57,13 +58,13 @@
                 @if ($chartTotal > 0)
                     <div class="rn-chart-wrap">
                         <div class="rn-chart-y">
-                            <span>₱{{ number_format($chartTop, 0) }}</span>
-                            <span>₱{{ number_format($chartTop / 2, 0) }}</span>
-                            <span>₱0</span>
+                            @foreach ($axis['ticks'] as $tick)
+                                <span>₱{{ number_format($tick, 0) }}</span>
+                            @endforeach
                         </div>
 
                         <div class="rn-chart-plot">
-                            <div class="rn-chart">
+                            <div class="rn-chart" style="--lines: {{ $axis['divisions'] }}">
                                 @foreach ($days as $day)
                                     <div class="rn-chart-col {{ $loop->last ? 'now' : '' }}">
                                         <div class="rn-chart-bar"
