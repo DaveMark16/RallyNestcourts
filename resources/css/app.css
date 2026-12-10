@@ -939,6 +939,9 @@ a.rn-slot.free:hover {
     grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
     gap: 12px;
 }
+.rn-kpis.six {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+}
 .rn-kpi {
     display: flex;
     flex-direction: column;
@@ -1275,6 +1278,18 @@ a.rn-slot.free:hover {
     font-size: 14px;
     padding: 12px 0;
     border-top: 1px solid var(--rn-line);
+}
+
+@media (max-width: 1200px) {
+    .rn-kpis.six {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 700px) {
+    .rn-kpis.six {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 
 @media (max-width: 900px) {

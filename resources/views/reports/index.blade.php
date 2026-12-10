@@ -131,7 +131,7 @@
             @endif
         </div>
     @else
-        <div class="rn-kpis">
+        <div class="rn-kpis six">
             <div class="rn-kpi">
                 <span class="rn-label">Total sales</span>
                 <span class="rn-value">₱{{ number_format($total, 0) }}</span>
