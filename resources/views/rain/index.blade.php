@@ -2,10 +2,10 @@
     $moveCount = $rows->filter(fn ($row) => $row['slots'] !== [])->count();
 @endphp
 
-<x-staff-layout :title="__('Rain Schedule')">
+<x-staff-layout :title="__('Rain reschedule')">
     <div class="rn-page-head">
         <div>
-            <h1 class="rn-h1">Rain Schedule</h1>
+            <h1 class="rn-h1">Rain reschedule</h1>
             <p class="rn-sub">Move every booking hit by bad weather in one go.</p>
         </div>
     </div>

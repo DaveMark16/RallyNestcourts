@@ -13,7 +13,7 @@
         ['label' => 'Dashboard', 'route' => 'dashboard', 'roles' => ['owner', 'manager']],
         ['label' => 'Bookings', 'route' => 'bookings.index', 'roles' => ['owner', 'manager']],
         ['label' => 'Open play', 'route' => 'open-play.index', 'roles' => ['owner', 'manager', 'onsite_manager']],
-        ['label' => 'Rain Schedule', 'route' => 'rain.index', 'roles' => ['owner', 'manager']],
+        ['label' => 'Rain reschedule', 'route' => 'rain.index', 'roles' => ['owner', 'manager']],
         ['label' => 'Reschedule requests', 'route' => 'reschedules.index', 'roles' => ['owner', 'manager'], 'badge' => $pendingReschedules],
         ['label' => "Today's courts", 'route' => 'courts.index', 'roles' => ['manager', 'onsite_manager']],
         ['label' => 'POS', 'route' => 'pos.index', 'roles' => ['manager', 'onsite_manager']],
