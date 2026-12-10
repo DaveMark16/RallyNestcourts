@@ -103,6 +103,10 @@ class Rescheduler
                 throw ValidationException::withMessages(['request' => 'This request is already decided.']);
             }
 
+            if ($booking->status === 'cancelled') {
+                throw ValidationException::withMessages(['request' => 'This booking was cancelled. The request cannot be approved.']);
+            }
+
             $this->ensureFree($booking, $request->requested_date, $request->requested_start_hour);
 
             $request->update([

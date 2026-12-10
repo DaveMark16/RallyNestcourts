@@ -63,6 +63,27 @@ it('refuses a walk-in on a slot that is already booked', function () {
     expect(Booking::query()->count())->toBe(1);
 });
 
+it('refuses a sale after the 30-minute walk-in hold ends', function () {
+    $this->actingAs($this->staff)->post(route('walkin.store'), [
+        'court_id' => $this->court->id,
+        'date' => today()->toDateString(),
+        'start_hour' => 11,
+        'hours' => 1,
+    ])->assertRedirect(route('pos.index'));
+
+    $this->travel(31)->minutes();
+
+    $this->actingAs($this->staff)
+        ->post(route('pos.checkout'), [
+            'payment_method' => 'cash',
+            'amount_received' => 1000,
+        ])
+        ->assertSessionHasErrors('cart');
+
+    expect(Sale::query()->count())->toBe(0)
+        ->and(Booking::query()->first()->status)->toBe('pending');
+});
+
 it('completes a sale, marks the walk-in paid and deducts stock', function () {
     $item = Item::create([
         'name' => 'Bottled water',
