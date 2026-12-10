@@ -91,6 +91,15 @@
                     <span class="rn-note">{{ $usedPercent }}% of court hours in use</span>
                 </div>
 
+                <div class="rn-legend">
+                    <span><i class="rn-sw booked"></i>Booked</span>
+                    <span><i class="rn-sw openplay"></i>Open play</span>
+                    <span><i class="rn-sw"></i>Free</span>
+                    @if ($nowLeft !== null)
+                        <span><i class="rn-sw now"></i>Now</span>
+                    @endif
+                </div>
+
                 <div class="rn-tl">
                     @foreach ($courtRows as $row)
                         <div class="rn-tl-row">
@@ -109,33 +118,40 @@
                     @endforeach
                 </div>
 
-                <div class="rn-legend">
-                    <span><i class="rn-sw booked"></i>Booked</span>
-                    <span><i class="rn-sw openplay"></i>Open play</span>
-                    <span><i class="rn-sw"></i>Free</span>
-                    <span><i class="rn-sw blocked"></i>Unavailable</span>
-                    @if ($nowLeft !== null)
-                        <span><i class="rn-sw now"></i>Now</span>
-                    @endif
-                </div>
+                @if ($courtRows->isNotEmpty())
+                    <div class="rn-tl-axis">
+                        <span class="rn-tl-axis-space"></span>
+                        <div class="rn-tl-axis-labels">
+                            @foreach ($courtRows->first()['cells'] as $index => $cell)
+                                <span>{{ $index % 3 === 0 ? str_replace(':00', '', hour_label($cell['hour'])) : '' }}</span>
+                            @endforeach
+                        </div>
+                        <span class="rn-tl-used"></span>
+                    </div>
+                @endif
             </div>
 
             <div class="rn-card">
                 <div class="rn-kv">
                     <h3>Recent activity</h3>
-                    <a class="rn-btn sm" href="{{ route('audit.index') }}">All logs</a>
+                    <a class="rn-link" href="{{ route('audit.index') }}">All logs</a>
                 </div>
 
                 @forelse ($recent as $log)
+                    @php
+                        $record = $log->record_type
+                            ? ' '.class_basename($log->record_type).($log->record_id ? ' #'.$log->record_id : '')
+                            : '';
+                        $detail = $log->details
+                            ? ': '.collect($log->details)->take(3)->map(fn ($value) => is_scalar($value) ? $value : json_encode($value))->join(', ')
+                            : '';
+                    @endphp
                     <div class="rn-activity">
-                        <span class="rn-note">{{ $log->created_at->format('j M, g:i A') }} · {{ $log->actor_label ?? 'Guest' }}</span>
-                        <b>{{ ucfirst(str_replace(['.', '_'], ' ', $log->action)) }}</b>
-                        {{ $log->record_type }}@if ($log->record_id) #{{ $log->record_id }}@endif
-                        @if ($log->details)
-                            <span class="rn-note">
-                                {{ collect($log->details)->take(2)->map(fn ($value, $key) => $key.': '.(is_array($value) ? json_encode($value) : $value))->join(' · ') }}
-                            </span>
-                        @endif
+                        <span class="rn-activity-when">{{
+                            ($log->created_at->isToday() ? 'Today' : $log->created_at->format('j M'))
+                            .', '.$log->created_at->format('g:i A').' · '.($log->actor_label ?? 'Guest')
+                        }}</span>
+                        · {{ ucfirst(str_replace(['.', '_'], ' ', $log->action)) }}{{ $record }}{{ $detail }}
                     </div>
                 @empty
                     <p class="rn-note">No activity yet.</p>

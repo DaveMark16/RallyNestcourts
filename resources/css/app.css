@@ -1147,14 +1147,46 @@ a.rn-slot.free:hover {
     flex: 1;
     min-width: 0;
     display: flex;
-    gap: 3px;
+    gap: 4px;
 }
 .rn-tl-cell {
     flex: 1;
     min-width: 0;
-    height: 22px;
-    border-radius: 4px;
-    background: var(--rn-raised);
+    height: 28px;
+    border-radius: 5px;
+    background: #eef1f6;
+}
+.rn-tl-axis {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.rn-tl-axis-space {
+    width: 100px;
+    flex: none;
+}
+.rn-tl-axis-labels {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    gap: 4px;
+    font-size: 12px;
+    color: var(--rn-t3);
+}
+.rn-tl-axis-labels span {
+    flex: 1;
+    min-width: 0;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+}
+.rn-link {
+    font-size: 13px;
+    color: var(--rn-t2);
+    text-decoration: none;
+}
+.rn-link:hover {
+    text-decoration: underline;
 }
 .rn-tl-cell.booked {
     background: #33466f;
@@ -1221,10 +1253,13 @@ a.rn-slot.free:hover {
 }
 .rn-activity {
     font-size: 13px;
-    color: var(--rn-t2);
+    color: var(--rn-t1);
     line-height: 20px;
-    padding: 8px 0;
+    padding: 12px 0;
     border-top: 1px solid var(--rn-line);
+}
+.rn-activity-when {
+    color: var(--rn-t3);
 }
 .rn-attention {
     display: flex;
