@@ -11,6 +11,7 @@ use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\OpenPlayController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\RainController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RescheduleController;
 use App\Http\Controllers\SettingController;
@@ -71,6 +72,9 @@ Route::middleware('auth')->group(function () {
         Route::get('/audit', [AuditLogController::class, 'index'])->name('audit.index');
         Route::get('/bookings', [BookingController::class, 'index'])->name('bookings.index');
         Route::post('/bookings/{booking}/cancel', [BookingController::class, 'cancel'])->name('bookings.cancel');
+
+        Route::get('/rain', [RainController::class, 'index'])->name('rain.index');
+        Route::post('/rain', [RainController::class, 'move'])->name('rain.move');
 
         Route::get('/reschedules', [RescheduleController::class, 'index'])->name('reschedules.index');
         Route::post('/reschedules/{rescheduleRequest}/approve', [RescheduleController::class, 'approve'])->name('reschedules.approve');

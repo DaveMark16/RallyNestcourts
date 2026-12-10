@@ -91,6 +91,47 @@ it('refuses a second move while the reschedule fee waits in the POS cart', funct
         ->and($booking->start_hour)->toBe(11);
 });
 
+it('moves a rain-hit booking and puts the fee in the POS cart', function () {
+    $booking = Booking::create([
+        'reference' => 'RN-2004',
+        'customer_name' => 'Maria Santos',
+        'court_id' => $this->court->id,
+        'booking_date' => today(),
+        'start_hour' => 9,
+        'hours' => 2,
+        'source' => 'online',
+        'status' => 'paid',
+        'amount' => 600,
+    ]);
+
+    $this->actingAs($this->owner)
+        ->get(route('rain.index', ['date' => today()->toDateString(), 'from' => 9, 'to' => 11]))
+        ->assertOk()
+        ->assertSee('RN-2004');
+
+    $this->actingAs($this->owner)
+        ->post(route('rain.move'), [
+            'date' => today()->toDateString(),
+            'from' => 9,
+            'to' => 11,
+            'court' => 'all',
+            'moves' => [$booking->id],
+            'slots' => [$booking->id => today()->addDay()->toDateString().'|'.$this->otherCourt->id.'|9'],
+        ])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect();
+
+    $booking->refresh();
+    $cart = session('pos_cart');
+
+    expect($booking->booking_date->toDateString())->toBe(today()->addDay()->toDateString())
+        ->and($booking->court_id)->toBe($this->otherCourt->id)
+        ->and($booking->start_hour)->toBe(9)
+        ->and($cart)->toHaveCount(1)
+        ->and($cart[0]['kind'])->toBe('reschedule_fee')
+        ->and($cart[0]['unit_price'])->toEqual(100.0);
+});
+
 it('refuses to approve a request when its booking is cancelled', function () {
     $booking = Booking::create([
         'reference' => 'RN-2003',

@@ -201,7 +201,7 @@
 
             <div class="rn-attention">
                 <span>Raining? Move affected bookings</span>
-                <a class="rn-btn sm" href="{{ route('courts.index') }}">Courts</a>
+                <a class="rn-btn sm" href="{{ route('rain.index') }}">Rain reschedule</a>
             </div>
         </aside>
     </div>

@@ -908,6 +908,11 @@ a.rn-slot.free:hover {
 }
 
 /* dashboard */
+.rn-rain-form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
 .rn-dash {
     display: flex;
     gap: 16px;
