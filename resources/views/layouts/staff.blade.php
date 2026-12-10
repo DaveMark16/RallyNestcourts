@@ -19,8 +19,7 @@
         ['label' => 'POS', 'route' => 'pos.index', 'roles' => ['manager', 'onsite_manager']],
         ['label' => 'Inventory', 'route' => 'inventory.index', 'roles' => ['owner', 'manager', 'onsite_manager']],
         ['label' => 'Walk-in reschedule', 'route' => 'walkin-reschedule.index', 'roles' => ['onsite_manager']],
-        ['label' => 'Sales report', 'route' => 'reports.sales', 'roles' => ['owner', 'manager']],
-        ['label' => 'Supply report', 'route' => 'reports.supplies', 'roles' => ['owner', 'manager']],
+        ['label' => 'Reports', 'route' => 'reports.index', 'roles' => ['owner', 'manager']],
         ['label' => 'Audit log', 'route' => 'audit.index', 'roles' => ['owner', 'manager']],
         ['label' => 'Settings', 'route' => 'settings.index', 'roles' => ['owner', 'manager']],
     ], fn (array $item) => in_array($user->role, $item['roles'], true)));

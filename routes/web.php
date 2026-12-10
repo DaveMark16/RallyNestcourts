@@ -67,6 +67,7 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::middleware('role:owner,manager')->group(function () {
+        Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
         Route::get('/reports/sales', [ReportController::class, 'sales'])->name('reports.sales');
         Route::get('/reports/supplies', [ReportController::class, 'supplies'])->name('reports.supplies');
         Route::get('/audit', [AuditLogController::class, 'index'])->name('audit.index');

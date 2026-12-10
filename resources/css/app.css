@@ -913,6 +913,167 @@ a.rn-slot.free:hover {
     flex-direction: column;
     gap: 16px;
 }
+
+/* report tabs, totals and chart */
+.rn-tabs {
+    display: inline-flex;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 10px;
+    background: var(--rn-raised);
+}
+.rn-tabs a {
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 13px;
+    color: var(--rn-t2);
+    text-decoration: none;
+}
+.rn-tabs a.on {
+    background: var(--rn-card);
+    color: var(--rn-t1);
+    font-weight: 500;
+}
+.rn-kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+}
+.rn-kpi {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 20px;
+    border: 1px solid var(--rn-line);
+    border-radius: 12px;
+    background: var(--rn-card);
+}
+.rn-kpi .rn-value {
+    font-size: 30px;
+    line-height: 1;
+}
+.rn-chart {
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+    height: 220px;
+    padding-top: 8px;
+    border-bottom: 1px solid var(--rn-line);
+    overflow: hidden;
+}
+.rn-chart-col {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    display: flex;
+    align-items: flex-end;
+}
+.rn-chart-bar {
+    width: 100%;
+    min-height: 2px;
+    border-radius: 4px 4px 0 0;
+    background: #8a95aa;
+}
+.rn-chart-col.now .rn-chart-bar {
+    background: var(--rn-green-d);
+}
+.rn-chart-x {
+    display: flex;
+    gap: 6px;
+    margin-top: 6px;
+    font-size: 11px;
+    color: var(--rn-t3);
+}
+.rn-chart-x span {
+    flex: 1;
+    min-width: 0;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+}
+.rn-chart-wrap {
+    display: flex;
+    gap: 12px;
+}
+.rn-chart-y {
+    flex: none;
+    min-width: 48px;
+    height: 220px;
+    padding-top: 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--rn-t3);
+    text-align: right;
+}
+.rn-chart-plot {
+    flex: 1;
+    min-width: 0;
+}
+.rn-rain-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: flex-end;
+}
+.rn-slot-cell {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.rn-slot-text {
+    white-space: nowrap;
+}
+.rn-badge.d {
+    background: #e6eaf3;
+    color: var(--rn-navy);
+}
+.rn-table select {
+    max-width: 240px;
+}
+.rn-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(5, 21, 55, 0.32);
+}
+.rn-dialog {
+    width: min(560px, 100%);
+    max-height: 88vh;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 24px;
+    border-radius: 16px;
+    background: var(--rn-card);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+.rn-dialog h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 500;
+}
+.rn-mail {
+    margin: 0;
+    padding: 16px;
+    border: 1px dashed var(--rn-line2);
+    border-radius: 8px;
+    background: var(--rn-bg);
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--rn-t2);
+    white-space: pre-line;
+}
+[x-cloak] {
+    display: none !important;
+}
 .rn-dash {
     display: flex;
     gap: 16px;

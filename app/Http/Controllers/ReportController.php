@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Booking;
 use App\Models\Item;
 use App\Models\Sale;
 use App\Models\SaleLine;
 use App\Models\StockMovement;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
@@ -16,18 +18,66 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class ReportController extends Controller
 {
     /**
-     * Sales report: money taken at the counter in the chosen dates.
+     * Reports: sales and supply from one page, with tabs.
      */
-    public function sales(Request $request): View|StreamedResponse
+    public function index(Request $request): View|StreamedResponse
     {
+        $type = $request->query('type') === 'supply' ? 'supply' : 'sales';
+        $period = $request->query('period') === 'monthly' ? 'monthly' : 'daily';
         [$from, $to] = $this->range($request);
 
-        $base = Sale::query()->whereBetween('sold_at', [$from, $to]);
-
         if ($request->query('export') === 'csv') {
-            return $this->salesCsv($base, $from, $to);
+            return $type === 'supply'
+                ? $this->suppliesCsv($this->supplyRows($from, $to), $from, $to)
+                : $this->salesCsv(Sale::query()->whereBetween('sold_at', [$from, $to]), $from, $to);
         }
 
+        $data = [
+            'type' => $type,
+            'period' => $period,
+            'from' => $from,
+            'to' => $to,
+        ];
+
+        if ($type === 'supply') {
+            $rows = $this->supplyRows($from, $to);
+
+            return view('reports.index', $data + [
+                'rows' => $rows,
+                'received' => $rows->sum('received'),
+                'sold' => $rows->sum('sold'),
+                'adjustments' => $rows->sum(fn (array $row) => abs($row['adjustment'])),
+                'lowCount' => $rows->filter(fn (array $row) => $row['item']->isLow())->count(),
+            ]);
+        }
+
+        return view('reports.index', $data + $this->salesData($from, $to, $period));
+    }
+
+    /**
+     * Old sales link: open the sales tab.
+     */
+    public function sales(Request $request): RedirectResponse
+    {
+        return redirect()->route('reports.index', $this->tabQuery($request, 'sales'));
+    }
+
+    /**
+     * Old supply link: open the supply tab.
+     */
+    public function supplies(Request $request): RedirectResponse
+    {
+        return redirect()->route('reports.index', $this->tabQuery($request, 'supply'));
+    }
+
+    /**
+     * Money taken in the dates: counter sales plus bookings paid online.
+     *
+     * @return array<string, mixed>
+     */
+    private function salesData(Carbon $from, Carbon $to, string $period): array
+    {
+        $base = Sale::query()->whereBetween('sold_at', [$from, $to]);
         $saleIds = (clone $base)->select('id');
 
         $byKind = SaleLine::query()
@@ -37,18 +87,36 @@ class ReportController extends Controller
             ->get()
             ->keyBy('kind');
 
-        return view('reports.sales', [
-            'from' => $from,
-            'to' => $to,
+        $count = (clone $base)->count();
+        $counter = (float) (clone $base)->sum('total');
+
+        $onlineRows = Booking::query()
+            ->where('source', 'online')
+            ->where('status', 'paid')
+            ->whereDate('booking_date', '>=', $from->toDateString())
+            ->whereDate('booking_date', '<=', $to->toDateString())
+            ->get(['booking_date', 'amount']);
+
+        $online = (float) $onlineRows->sum(fn (Booking $booking) => (float) $booking->amount);
+
+        $series = $this->series($from, $to, $period, (clone $base)->get(['sold_at', 'total']), $onlineRows);
+        $latest = $series === [] ? null : $series[array_key_last($series)];
+
+        return [
             'sales' => (clone $base)->orderByDesc('sold_at')->orderByDesc('id')->limit(100)->get(),
-            'count' => (clone $base)->count(),
-            'total' => (float) (clone $base)->sum('total'),
+            'count' => $count,
+            'counter' => $counter,
+            'online' => $online,
+            'total' => $counter + $online,
             'cash' => (float) (clone $base)->where('payment_method', 'cash')->sum('total'),
             'ewallet' => (float) (clone $base)->where('payment_method', 'ewallet')->sum('total'),
             'courtFees' => (float) ($byKind->get('court_fee')?->total ?? 0),
             'itemSales' => (float) ($byKind->get('item')?->total ?? 0),
             'rescheduleFees' => (float) ($byKind->get('reschedule_fee')?->total ?? 0),
             'openPlayFees' => (float) ($byKind->get('open_play_fee')?->total ?? 0),
+            'series' => $series,
+            'seriesMax' => $series === [] ? 0.0 : max(array_column($series, 'total')),
+            'latest' => $latest,
             'topItems' => SaleLine::query()
                 ->whereIn('sale_id', $saleIds)
                 ->where('kind', 'item')
@@ -57,17 +125,73 @@ class ReportController extends Controller
                 ->orderByDesc('qty')
                 ->limit(10)
                 ->get(),
-        ]);
+        ];
     }
 
     /**
-     * Supply report: what came in, what left and what is left in the stock
-     * room for the chosen dates.
+     * One bar per day or per month, counter sales plus online bookings.
+     *
+     * @param  Collection<int, Sale>  $sales
+     * @param  Collection<int, Booking>  $online
+     * @return list<array{label: string, full: string, total: float}>
      */
-    public function supplies(Request $request): View|StreamedResponse
+    private function series(Carbon $from, Carbon $to, string $period, Collection $sales, Collection $online): array
     {
-        [$from, $to] = $this->range($request);
+        $keys = [];
+        $cursor = $from->copy()->startOfDay();
 
+        if ($period === 'monthly') {
+            $cursor->startOfMonth();
+
+            while ($cursor->lte($to) && count($keys) < 36) {
+                $keys[$cursor->format('Y-m')] = [
+                    'label' => $cursor->format('M'),
+                    'full' => $cursor->format('M Y'),
+                    'total' => 0.0,
+                ];
+                $cursor->addMonthNoOverflow();
+            }
+        } else {
+            while ($cursor->lte($to) && count($keys) < 370) {
+                $keys[$cursor->format('Y-m-d')] = [
+                    'label' => (string) $cursor->day,
+                    'full' => $cursor->format('D, j M'),
+                    'total' => 0.0,
+                ];
+                $cursor->addDay();
+            }
+        }
+
+        foreach ($sales as $sale) {
+            $key = $period === 'monthly'
+                ? $sale->sold_at->format('Y-m')
+                : $sale->sold_at->toDateString();
+
+            if (isset($keys[$key])) {
+                $keys[$key]['total'] += (float) $sale->total;
+            }
+        }
+
+        foreach ($online as $booking) {
+            $key = $period === 'monthly'
+                ? $booking->booking_date->format('Y-m')
+                : $booking->booking_date->toDateString();
+
+            if (isset($keys[$key])) {
+                $keys[$key]['total'] += (float) $booking->amount;
+            }
+        }
+
+        return array_values($keys);
+    }
+
+    /**
+     * Stock that came in, stock that left and what is left now.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function supplyRows(Carbon $from, Carbon $to): Collection
+    {
         $moves = StockMovement::query()
             ->whereBetween('created_at', [$from, $to])
             ->selectRaw('item_id, type, sum(quantity) as qty')
@@ -75,7 +199,7 @@ class ReportController extends Controller
             ->get()
             ->groupBy('item_id');
 
-        $rows = Item::query()
+        return Item::query()
             ->orderBy('category')
             ->orderBy('name')
             ->get()
@@ -93,20 +217,19 @@ class ReportController extends Controller
                     'moved' => $lines->isNotEmpty(),
                 ];
             });
+    }
 
-        if ($request->query('export') === 'csv') {
-            return $this->suppliesCsv($rows, $from, $to);
-        }
-
-        return view('reports.supplies', [
-            'from' => $from,
-            'to' => $to,
-            'rows' => $rows,
-            'received' => $rows->sum('received'),
-            'sold' => $rows->sum('sold'),
-            'adjustments' => $rows->sum(fn (array $row) => abs($row['adjustment'])),
-            'lowCount' => $rows->filter(fn (array $row) => $row['item']->isLow())->count(),
-        ]);
+    /**
+     * @return array<string, string>
+     */
+    private function tabQuery(Request $request, string $type): array
+    {
+        return array_filter([
+            'type' => $type,
+            'period' => $request->query('period'),
+            'from' => $request->query('from'),
+            'to' => $request->query('to'),
+        ], fn ($value) => $value !== null && $value !== '');
     }
 
     /**
@@ -119,8 +242,8 @@ class ReportController extends Controller
             'to' => ['nullable', 'date'],
         ]);
 
-        $from = $this->dateOrToday($request->input('from'))->startOfDay();
-        $to = $this->dateOrToday($request->input('to'))->endOfDay();
+        $from = $this->dateOr($request->input('from'), today()->subDays(29))->startOfDay();
+        $to = $this->dateOr($request->input('to'), today())->endOfDay();
 
         if ($from->gt($to)) {
             [$from, $to] = [$to->copy()->startOfDay(), $from->copy()->endOfDay()];
@@ -194,7 +317,7 @@ class ReportController extends Controller
         ]);
     }
 
-    private function dateOrToday(mixed $value): Carbon
+    private function dateOr(mixed $value, Carbon $fallback): Carbon
     {
         $value = (string) $value;
 
@@ -202,6 +325,6 @@ class ReportController extends Controller
             return Carbon::parse($value);
         }
 
-        return today();
+        return $fallback;
     }
 }
