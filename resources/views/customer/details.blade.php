@@ -1,5 +1,4 @@
 @php
-    $hourLabel = fn (int $hour) => ($hour % 12 === 0 ? 12 : $hour % 12).':00 '.($hour < 12 || $hour === 24 ? 'AM' : 'PM');
     $endHour = $startHour + $hours;
 @endphp
 
@@ -48,7 +47,7 @@
             </div>
             <div class="rn-kv">
                 <span>Time</span>
-                <span>{{ $hourLabel($startHour) }} to {{ $hourLabel($endHour) }}</span>
+                <span>{{ hour_label($startHour) }} to {{ hour_label($endHour) }}</span>
             </div>
             <div class="rn-kv">
                 <span>Rate</span>

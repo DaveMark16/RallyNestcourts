@@ -22,26 +22,11 @@ class CourtScheduleController extends Controller
 
         $data = $availability->forDate($date);
 
-        $selected = null;
-        $maxHours = 0;
-
-        if ($request->filled('court') && $request->filled('hour')) {
-            $courtId = (int) $request->input('court');
-            $hour = (int) $request->input('hour');
-
-            if (($data['grid'][$courtId][$hour]['state'] ?? null) === 'free') {
-                $selected = ['court_id' => $courtId, 'hour' => $hour];
-
-                // How many hours in a row stay free from this slot.
-                $limit = $availability->setting()->close_hour;
-                for ($h = $hour; $h < $limit; $h++) {
-                    if (($data['grid'][$courtId][$h]['state'] ?? null) !== 'free') {
-                        break;
-                    }
-                    $maxHours++;
-                }
-            }
-        }
+        $selection = $availability->selection(
+            $data,
+            $request->filled('court') ? (int) $request->input('court') : null,
+            $request->filled('hour') ? (int) $request->input('hour') : null,
+        );
 
         // A booked slot opens the panel with the move form (rain reschedule).
         $booking = null;
@@ -62,8 +47,8 @@ class CourtScheduleController extends Controller
                 ->orderBy('start_hour')
                 ->get(),
             'fee' => (float) $availability->setting()->reschedule_fee,
-            'selected' => $selected,
-            'maxHours' => max(1, min(6, $maxHours)),
+            'selected' => $selection['selected'],
+            'maxHours' => $selection['maxHours'],
             'setting' => $availability->setting(),
             'days' => collect(range(0, 6))->map(fn (int $offset) => today()->addDays($offset)),
         ]);

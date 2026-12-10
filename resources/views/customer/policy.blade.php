@@ -1,7 +1,3 @@
-@php
-    $hourLabel = fn (int $hour) => ($hour % 12 === 0 ? 12 : $hour % 12).':00 '.($hour < 12 || $hour === 24 ? 'AM' : 'PM');
-@endphp
-
 <x-customer-layout :title="__('Booking and rain policy')" :back="route('home')">
     <div class="rn-card">
         <h3>Booking</h3>
@@ -36,5 +32,5 @@
         </ul>
     </div>
 
-    <p class="rn-note">Courts are open daily, {{ $hourLabel($setting->open_hour) }} to {{ $hourLabel($setting->close_hour) }}.</p>
+    <p class="rn-note">Courts are open daily, {{ hour_label($setting->open_hour) }} to {{ hour_label($setting->close_hour) }}.</p>
 </x-customer-layout>

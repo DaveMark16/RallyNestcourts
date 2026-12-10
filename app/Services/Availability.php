@@ -52,7 +52,7 @@ class Availability
     /**
      * The grid of one day: every court and every hour with its state.
      *
-     * @return array{courts: Collection<int, Court>, hours: list<int>, grid: array<int, array<int, array{state: string, booking: ?Booking}>>}
+     * @return array{courts: Collection<int, Court>, hours: list<int>, grid: array<int, array<int, array{state: string, booking: ?Booking, block: ?CourtBlock}>>}
      */
     public function forDate(CarbonInterface $date): array
     {
@@ -77,6 +77,7 @@ class Availability
             foreach ($hours as $hour) {
                 $state = 'free';
                 $booking = null;
+                $block = null;
 
                 if ($isToday && $hour < $nowHour) {
                     $state = 'past';
@@ -100,19 +101,52 @@ class Availability
                 }
 
                 if ($state === 'free') {
-                    foreach ($blocks as $block) {
-                        if ($block->court_id === $court->id && $hour >= $block->start_hour && $hour < $block->start_hour + $block->hours) {
+                    foreach ($blocks as $candidate) {
+                        if ($candidate->court_id === $court->id && $hour >= $candidate->start_hour && $hour < $candidate->start_hour + $candidate->hours) {
                             $state = 'blocked';
+                            $block = $candidate;
                             break;
                         }
                     }
                 }
 
-                $grid[$court->id][$hour] = ['state' => $state, 'booking' => $booking];
+                $grid[$court->id][$hour] = ['state' => $state, 'booking' => $booking, 'block' => $block];
             }
         }
 
         return ['courts' => $courts, 'hours' => $hours, 'grid' => $grid];
+    }
+
+    /**
+     * The slot a page is showing, and how many free hours follow it.
+     *
+     * @param  array{grid: array<int, array<int, array{state: string}>>}  $data
+     * @return array{selected: ?array{court_id: int, hour: int}, maxHours: int}
+     */
+    public function selection(array $data, ?int $courtId, ?int $hour, int $limit = 6): array
+    {
+        if ($courtId === null || $hour === null) {
+            return ['selected' => null, 'maxHours' => 1];
+        }
+
+        if (($data['grid'][$courtId][$hour]['state'] ?? null) !== 'free') {
+            return ['selected' => null, 'maxHours' => 1];
+        }
+
+        $maxHours = 0;
+
+        for ($h = $hour; $h < $this->setting->close_hour; $h++) {
+            if (($data['grid'][$courtId][$h]['state'] ?? null) !== 'free') {
+                break;
+            }
+
+            $maxHours++;
+        }
+
+        return [
+            'selected' => ['court_id' => $courtId, 'hour' => $hour],
+            'maxHours' => max(1, min($limit, $maxHours)),
+        ];
     }
 
     /**

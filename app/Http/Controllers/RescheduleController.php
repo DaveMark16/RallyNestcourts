@@ -9,7 +9,6 @@ use App\Services\Rescheduler;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class RescheduleController extends Controller
@@ -123,37 +122,29 @@ class RescheduleController extends Controller
         ]);
 
         $booking->load('court');
-        $from = $this->slotLabel($booking->booking_date, $booking->start_hour);
+        $from = slot_label($booking->booking_date, $booking->start_hour);
 
-        try {
-            $rescheduler->moveNow(
-                $booking,
-                Carbon::parse($data['date'])->startOfDay(),
-                (int) $data['start_hour'],
-                $data['reason'],
-                $data['note'] ?? null,
-                $request->user(),
-            );
-        } catch (ValidationException $exception) {
-            return back()->withInput()->withErrors($exception->errors());
-        }
+        $rescheduler->moveNow(
+            $booking,
+            Carbon::parse($data['date'])->startOfDay(),
+            (int) $data['start_hour'],
+            $data['reason'],
+            $data['note'] ?? null,
+            $request->user(),
+        );
 
         $fee = $this->addFeeToCart($booking);
 
         return redirect()
             ->route('pos.index')
             ->with('status', 'Booking '.$booking->reference.' moved from '.$from
-                .' to '.$this->slotLabel($booking->booking_date, $booking->start_hour)
+                .' to '.slot_label($booking->booking_date, $booking->start_hour)
                 .'. The ₱'.number_format($fee, 2).' reschedule fee is in the cart.');
     }
 
     public function approve(Request $request, RescheduleRequest $rescheduleRequest, Rescheduler $rescheduler): RedirectResponse
     {
-        try {
-            $rescheduler->approve($rescheduleRequest, $request->user());
-        } catch (ValidationException $exception) {
-            return back()->withErrors($exception->errors());
-        }
+        $rescheduler->approve($rescheduleRequest, $request->user());
 
         $booking = $rescheduleRequest->booking;
         $fee = $this->addFeeToCart($booking);
@@ -161,7 +152,7 @@ class RescheduleController extends Controller
         return redirect()
             ->route('reschedules.index')
             ->with('status', 'Approved. '.$booking->reference.' is now on '
-                .$this->slotLabel($booking->booking_date, $booking->start_hour)
+                .slot_label($booking->booking_date, $booking->start_hour)
                 .'. The ₱'.number_format($fee, 2).' fee is in the POS cart.');
     }
 
@@ -171,11 +162,7 @@ class RescheduleController extends Controller
             'note' => ['nullable', 'string', 'max:500'],
         ]);
 
-        try {
-            $rescheduler->decline($rescheduleRequest, $request->user(), $data['note'] ?? null);
-        } catch (ValidationException $exception) {
-            return back()->withErrors($exception->errors());
-        }
+        $rescheduler->decline($rescheduleRequest, $request->user(), $data['note'] ?? null);
 
         return redirect()
             ->route('reschedules.index')
@@ -201,12 +188,5 @@ class RescheduleController extends Controller
         session(['pos_cart' => $cart]);
 
         return $fee;
-    }
-
-    private function slotLabel(\Carbon\CarbonInterface $date, int $hour): string
-    {
-        $label = ($hour % 12 === 0 ? 12 : $hour % 12).':00 '.($hour < 12 ? 'AM' : 'PM');
-
-        return $date->format('D, j M').' · '.$label;
     }
 }

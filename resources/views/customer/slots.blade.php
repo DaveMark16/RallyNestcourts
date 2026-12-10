@@ -1,5 +1,4 @@
 @php
-    $hourLabel = fn (int $hour) => ($hour % 12 === 0 ? 12 : $hour % 12).':00 '.($hour < 12 || $hour === 24 ? 'AM' : 'PM');
     $selectedCourt = $selected ? $courts->firstWhere('id', $selected['court_id']) : null;
 @endphp
 
@@ -42,7 +41,7 @@
         <tbody>
             @foreach ($hours as $hour)
                 <tr>
-                    <th>{{ $hourLabel($hour) }}</th>
+                    <th>{{ hour_label($hour) }}</th>
                     @foreach ($courts as $court)
                         @php $cell = $grid[$court->id][$hour]; @endphp
                         <td>
@@ -70,7 +69,7 @@
     <div class="rn-card soft">
         @if ($selected)
             <div class="rn-kv">
-                <span>{{ $selectedCourt?->name }} · {{ $hourLabel($selected['hour']) }}</span>
+                <span>{{ $selectedCourt?->name }} · {{ hour_label($selected['hour']) }}</span>
                 <span>{{ $date->format('D, j M') }}</span>
             </div>
 

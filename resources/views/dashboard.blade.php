@@ -1,5 +1,4 @@
 @php
-    $hourLabel = fn (int $hour) => ($hour % 12 === 0 ? 12 : $hour % 12).':00 '.($hour < 12 || $hour === 24 ? 'AM' : 'PM');
     $style = [
         'owner' => 'You can change the rates, the courts and the staff accounts.',
         'manager' => 'You can see every booking, report and setting of the business.',
@@ -31,8 +30,8 @@
 
         <div class="rn-card">
             <span class="rn-label">Open hours</span>
-            <span class="rn-value">{{ $hourLabel($setting->open_hour) }}</span>
-            <span class="rn-note">Closes {{ $hourLabel($setting->close_hour) }}</span>
+            <span class="rn-value">{{ hour_label($setting->open_hour) }}</span>
+            <span class="rn-note">Closes {{ hour_label($setting->close_hour) }}</span>
         </div>
 
         <div class="rn-card">
@@ -58,11 +57,11 @@
             </div>
             <div class="rn-kv">
                 <span>First hour</span>
-                <span>{{ $hourLabel($setting->open_hour) }}</span>
+                <span>{{ hour_label($setting->open_hour) }}</span>
             </div>
             <div class="rn-kv">
                 <span>Last hour</span>
-                <span>{{ $hourLabel($setting->close_hour) }}</span>
+                <span>{{ hour_label($setting->close_hour) }}</span>
             </div>
         </div>
 

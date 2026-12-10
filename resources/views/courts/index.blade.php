@@ -1,5 +1,4 @@
 @php
-    $hourLabel = fn (int $hour) => ($hour % 12 === 0 ? 12 : $hour % 12).':00 '.($hour < 12 || $hour === 24 ? 'AM' : 'PM');
     $selectedCourt = $selected ? $courts->firstWhere('id', $selected['court_id']) : null;
 @endphp
 
@@ -36,7 +35,7 @@
                 <tbody>
                     @foreach ($hours as $hour)
                         <tr>
-                            <th>{{ $hourLabel($hour) }}</th>
+                            <th>{{ hour_label($hour) }}</th>
                             @foreach ($courts as $court)
                                 @php $cell = $grid[$court->id][$hour]; @endphp
                                 <td>
@@ -56,7 +55,7 @@
                                             <span class="rn-slot openplay">Open play</span>
                                             @break
                                         @case('blocked')
-                                            <span class="rn-slot blocked" title="{{ $cell['block']->reason ?? 'Blocked' }}">Unavailable</span>
+                                            <span class="rn-slot blocked" title="{{ $cell['block']?->reason ?? 'Blocked' }}">Unavailable</span>
                                             @break
                                         @default
                                             <span class="rn-slot past">Past</span>
@@ -83,7 +82,7 @@
                 </div>
                 <div class="rn-kv">
                     <span>Time</span>
-                    <span>{{ $booking->booking_date->format('D, j M') }} · {{ $hourLabel($booking->start_hour) }}</span>
+                    <span>{{ $booking->booking_date->format('D, j M') }} · {{ hour_label($booking->start_hour) }}</span>
                 </div>
                 <div class="rn-kv">
                     <span>Hours</span>
@@ -132,7 +131,7 @@
                         <select name="start_hour">
                             @foreach ($hours as $hour)
                                 <option value="{{ $hour }}" @selected($hour === $booking->start_hour)>
-                                    {{ $hourLabel($hour) }}
+                                    {{ hour_label($hour) }}
                                 </option>
                             @endforeach
                         </select>
@@ -218,7 +217,7 @@
                 @foreach ($blocks as $block)
                     <div class="rn-kv">
                         <span>
-                            {{ $block->court?->name }} · {{ $hourLabel($block->start_hour) }} to {{ $hourLabel($block->start_hour + $block->hours) }}
+                            {{ $block->court?->name }} · {{ hour_label($block->start_hour) }} to {{ hour_label($block->start_hour + $block->hours) }}
                             @if ($block->reason)
                                 <br><span class="rn-note">{{ $block->reason }}</span>
                             @endif

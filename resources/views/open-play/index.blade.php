@@ -1,7 +1,3 @@
-@php
-    $hourLabel = fn (int $hour) => ($hour % 12 === 0 ? 12 : $hour % 12).':00 '.($hour < 12 || $hour === 24 ? 'AM' : 'PM');
-@endphp
-
 <x-staff-layout :title="__('Open play')">
     <div class="rn-page-head">
         <div>
@@ -42,7 +38,7 @@
                     <tbody>
                         @foreach ($sessions as $session)
                             <tr>
-                                <td>{{ $hourLabel($session->start_hour) }} · {{ $session->hours }} hr</td>
+                                <td>{{ hour_label($session->start_hour) }} · {{ $session->hours }} hr</td>
                                 <td>{{ $session->courts->pluck('name')->join(', ') }}</td>
                                 <td>{{ $session->players->count() }} / {{ $session->max_players }}</td>
                                 <td>₱{{ number_format((float) $session->fee, 2) }}</td>
@@ -75,7 +71,7 @@
                 <label class="rn-field">Start time
                     <select name="start_hour" required>
                         @for ($hour = $setting->open_hour; $hour < $setting->close_hour; $hour++)
-                            <option value="{{ $hour }}">{{ $hourLabel($hour) }}</option>
+                            <option value="{{ $hour }}">{{ hour_label($hour) }}</option>
                         @endfor
                     </select>
                 </label>

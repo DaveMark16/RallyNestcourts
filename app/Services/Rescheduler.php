@@ -25,7 +25,7 @@ class Rescheduler
     {
         $this->ensureFree($booking, $date, $startHour);
 
-        $from = $this->slotLabel($booking->booking_date, $booking->start_hour);
+        $from = slot_label($booking->booking_date, $booking->start_hour);
 
         return DB::transaction(function () use ($booking, $date, $startHour, $reason, $note, $staff, $from) {
             $request = RescheduleRequest::create([
@@ -46,7 +46,7 @@ class Rescheduler
             AuditLog::record('booking.rescheduled', $booking, [
                 'reference' => $booking->reference,
                 'from' => $from,
-                'to' => $this->slotLabel($booking->booking_date, $booking->start_hour),
+                'to' => slot_label($booking->booking_date, $booking->start_hour),
                 'reason' => $reason,
                 'by' => 'staff',
             ]);
@@ -74,8 +74,8 @@ class Rescheduler
 
             AuditLog::record('reschedule.requested', $booking, [
                 'reference' => $booking->reference,
-                'from' => $this->slotLabel($booking->booking_date, $booking->start_hour),
-                'to' => $this->slotLabel($request->requested_date, $request->requested_start_hour),
+                'from' => slot_label($booking->booking_date, $booking->start_hour),
+                'to' => slot_label($request->requested_date, $request->requested_start_hour),
                 'reason' => $reason,
             ]);
 
@@ -105,7 +105,7 @@ class Rescheduler
 
             AuditLog::record('reschedule.approved', $booking, [
                 'reference' => $booking->reference,
-                'to' => $this->slotLabel($booking->booking_date, $booking->start_hour),
+                'to' => slot_label($booking->booking_date, $booking->start_hour),
                 'reason' => $request->reason,
             ]);
         });
@@ -126,7 +126,7 @@ class Rescheduler
 
         AuditLog::record('reschedule.declined', $request->booking, [
             'reference' => $request->booking?->reference,
-            'requested' => $this->slotLabel($request->requested_date, $request->requested_start_hour),
+            'requested' => slot_label($request->requested_date, $request->requested_start_hour),
             'note' => $note,
         ]);
     }
@@ -154,12 +154,5 @@ class Rescheduler
                 'slot' => 'That time is not free. Pick another time.',
             ]);
         }
-    }
-
-    private function slotLabel(CarbonInterface $date, int $startHour): string
-    {
-        $label = ($startHour % 12 === 0 ? 12 : $startHour % 12).':00 '.($startHour < 12 ? 'AM' : 'PM');
-
-        return $date->format('D, j M').' · '.$label;
     }
 }

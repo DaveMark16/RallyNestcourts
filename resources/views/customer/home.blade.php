@@ -1,5 +1,4 @@
 @php
-    $hourLabel = fn (int $hour) => ($hour % 12 === 0 ? 12 : $hour % 12).':00 '.($hour < 12 || $hour === 24 ? 'AM' : 'PM');
     $count = $courts->count();
     $words = ['One', 'Two', 'Three', 'Four'][$count - 1] ?? $count;
 @endphp
@@ -9,7 +8,7 @@
 
     <p class="rn-lead">
         {{ $words }} pickleball {{ $count === 1 ? 'court' : 'courts' }} in Baguio District, Davao City.
-        Open daily, {{ $hourLabel($setting->open_hour) }} to {{ $hourLabel($setting->close_hour) }}.
+        Open daily, {{ hour_label($setting->open_hour) }} to {{ hour_label($setting->close_hour) }}.
     </p>
 
     <div class="rn-stack">

@@ -8,7 +8,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
-class CourtController extends Controller
+class CourtManageController extends Controller
 {
     public function index(): View
     {
@@ -28,7 +28,7 @@ class CourtController extends Controller
         $court = Court::create([
             'name' => $data['name'],
             'sort_order' => (int) ($data['sort_order'] ?? 0),
-            'is_active' => (bool) ($data['is_active'] ?? true),
+            'is_active' => $request->boolean('is_active', true),
         ]);
 
         AuditLog::record('court.created', $court, [
@@ -50,7 +50,7 @@ class CourtController extends Controller
         $court->update([
             'name' => $data['name'],
             'sort_order' => (int) ($data['sort_order'] ?? $court->sort_order),
-            'is_active' => (bool) ($data['is_active'] ?? false),
+            'is_active' => $request->boolean('is_active'),
         ]);
 
         AuditLog::record('court.updated', $court, [

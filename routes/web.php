@@ -1,8 +1,8 @@
 <?php
 
-
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\CourtBlockController;
+use App\Http\Controllers\CourtManageController;
 use App\Http\Controllers\CourtScheduleController;
 use App\Http\Controllers\CustomerBookingController;
 use App\Http\Controllers\DashboardController;
@@ -12,7 +12,6 @@ use App\Http\Controllers\PosController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RescheduleController;
-use App\Http\Controllers\CourtController as CourtManageController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\StaffAccountController;
 use App\Http\Controllers\WalkInController;
@@ -30,7 +29,7 @@ Route::get('/find', [CustomerBookingController::class, 'findForm'])->name('booki
 Route::post('/find', [CustomerBookingController::class, 'find'])->name('booking.find.result');
 Route::get('/policy', [CustomerBookingController::class, 'policy'])->name('policy');
 
-Route::middleware(['auth', 'verified'])->group(function () {
+Route::middleware('auth')->group(function () {
     Route::middleware('role:owner,manager')->group(function () {
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     });
@@ -91,7 +90,5 @@ Route::middleware('auth')->group(function () {
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
-
-
 
 require __DIR__.'/auth.php';

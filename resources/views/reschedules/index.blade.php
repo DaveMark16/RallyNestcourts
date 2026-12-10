@@ -1,5 +1,4 @@
 @php
-    $hourLabel = fn (int $hour) => ($hour % 12 === 0 ? 12 : $hour % 12).':00 '.($hour < 12 || $hour === 24 ? 'AM' : 'PM');
     $labels = ['pending' => 'Waiting', 'approved' => 'Approved', 'declined' => 'Declined'];
 @endphp
 
@@ -54,11 +53,11 @@
                             </td>
                             <td>
                                 {{ $request->booking?->booking_date->format('D, j M') }}<br>
-                                <span class="rn-note">{{ $hourLabel($request->booking?->start_hour) }} · {{ $request->booking?->hours }} hr</span>
+                                <span class="rn-note">{{ hour_label($request->booking?->start_hour) }} · {{ $request->booking?->hours }} hr</span>
                             </td>
                             <td>
                                 {{ $request->requested_date->format('D, j M') }}<br>
-                                <span class="rn-note">{{ $hourLabel($request->requested_start_hour) }} · {{ $request->requested_hours }} hr</span>
+                                <span class="rn-note">{{ hour_label($request->requested_start_hour) }} · {{ $request->requested_hours }} hr</span>
                             </td>
                             <td>{{ \App\Models\RescheduleRequest::reasonLabel($request->reason) }}</td>
                             <td>{{ $request->created_at->format('j M, g:i A') }}</td>

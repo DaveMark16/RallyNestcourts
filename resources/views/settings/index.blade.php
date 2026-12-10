@@ -1,8 +1,4 @@
 <x-staff-layout :title="__('Settings')">
-    @php
-        $hourLabel = fn (int $hour) => ($hour % 12 === 0 ? 12 : $hour % 12).':00 '.($hour < 12 || $hour === 24 ? 'AM' : 'PM');
-    @endphp
-
     <div class="rn-page-head">
         <div>
             <h1 class="rn-h1">Settings</h1>
@@ -46,7 +42,7 @@
                     <select name="open_hour" required>
                         @for ($hour = 0; $hour <= 23; $hour++)
                             <option value="{{ $hour }}" @selected((int) old('open_hour', $setting->open_hour) === $hour)>
-                                {{ $hourLabel($hour) }}
+                                {{ hour_label($hour) }}
                             </option>
                         @endfor
                     </select>
@@ -56,7 +52,7 @@
                     <select name="close_hour" required>
                         @for ($hour = 1; $hour <= 24; $hour++)
                             <option value="{{ $hour }}" @selected((int) old('close_hour', $setting->close_hour) === $hour)>
-                                {{ $hourLabel($hour) }}
+                                {{ hour_label($hour) }}
                             </option>
                         @endfor
                     </select>
@@ -83,11 +79,11 @@
             </div>
             <div class="rn-kv">
                 <span>Open</span>
-                <span>{{ $hourLabel($setting->open_hour) }}</span>
+                <span>{{ hour_label($setting->open_hour) }}</span>
             </div>
             <div class="rn-kv">
                 <span>Close</span>
-                <span>{{ $hourLabel($setting->close_hour) }}</span>
+                <span>{{ hour_label($setting->close_hour) }}</span>
             </div>
 
             <p class="rn-note">

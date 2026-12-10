@@ -1,7 +1,3 @@
-@php
-    $hourLabel = fn (int $hour) => ($hour % 12 === 0 ? 12 : $hour % 12).':00 '.($hour < 12 || $hour === 24 ? 'AM' : 'PM');
-@endphp
-
 <x-staff-layout :title="__('Open play')">
     <div class="rn-page-head">
         <div>
@@ -9,7 +5,7 @@
                 Open play · {{ $session->session_date->format('D, j M Y') }}
             </h1>
             <p class="rn-sub">
-                {{ $hourLabel($session->start_hour) }} for {{ $session->hours }} hour(s) ·
+                {{ hour_label($session->start_hour) }} for {{ $session->hours }} hour(s) ·
                 {{ $session->courts->pluck('name')->join(', ') }} ·
                 ₱{{ number_format((float) $session->fee, 2) }} per player
             </p>

@@ -1,5 +1,4 @@
 @php
-    $hourLabel = fn (int $hour) => ($hour % 12 === 0 ? 12 : $hour % 12).':00 '.($hour < 12 || $hour === 24 ? 'AM' : 'PM');
     $labels = ['pending' => 'Waiting', 'paid' => 'Paid', 'completed' => 'Done', 'cancelled' => 'Cancelled', 'no_show' => 'No show'];
 @endphp
 
@@ -43,7 +42,7 @@
                 </div>
                 <div class="rn-kv">
                     <span>Time</span>
-                    <span>{{ $hourLabel($booking->start_hour) }} to {{ $hourLabel($booking->start_hour + $booking->hours) }}</span>
+                    <span>{{ hour_label($booking->start_hour) }} to {{ hour_label($booking->start_hour + $booking->hours) }}</span>
                 </div>
                 <div class="rn-kv">
                     <span>Total</span>
@@ -89,7 +88,7 @@
                             <select name="start_hour">
                                 @for ($hour = $setting->open_hour; $hour < $setting->close_hour; $hour++)
                                     <option value="{{ $hour }}" @selected((int) old('start_hour', $booking->start_hour) === $hour)>
-                                        {{ ($hour % 12 === 0 ? 12 : $hour % 12).':00 '.($hour < 12 ? 'AM' : 'PM') }}
+                                        {{ hour_label($hour) }}
                                     </option>
                                 @endfor
                             </select>

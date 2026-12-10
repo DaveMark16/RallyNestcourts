@@ -34,32 +34,20 @@ class CustomerBookingController extends Controller
 
         $data = $availability->forDate($date);
 
-        $selected = null;
-        $maxHours = 0;
-
-        if ($request->filled('court') && $request->filled('hour')) {
-            $courtId = (int) $request->input('court');
-            $hour = (int) $request->input('hour');
-
-            if (($data['grid'][$courtId][$hour]['state'] ?? null) === 'free') {
-                $selected = ['court_id' => $courtId, 'hour' => $hour];
-
-                for ($h = $hour; $h < $availability->setting()->close_hour; $h++) {
-                    if (($data['grid'][$courtId][$h]['state'] ?? null) !== 'free') {
-                        break;
-                    }
-                    $maxHours++;
-                }
-            }
-        }
+        $selection = $availability->selection(
+            $data,
+            $request->filled('court') ? (int) $request->input('court') : null,
+            $request->filled('hour') ? (int) $request->input('hour') : null,
+            limit: 4,
+        );
 
         return view('customer.slots', [
             'date' => $date,
             'courts' => $data['courts'],
             'hours' => $data['hours'],
             'grid' => $data['grid'],
-            'selected' => $selected,
-            'maxHours' => max(1, min(4, $maxHours)),
+            'selected' => $selection['selected'],
+            'maxHours' => $selection['maxHours'],
             'setting' => $availability->setting(),
             'days' => collect(range(0, 6))->map(fn (int $offset) => today()->addDays($offset)),
         ]);

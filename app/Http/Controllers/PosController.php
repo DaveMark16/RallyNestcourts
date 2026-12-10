@@ -234,7 +234,7 @@ class PosController extends Controller
                 $unit = (float) $booking->amount;
                 $description = ($booking->court?->name ?? 'Court').' · '
                     .$booking->booking_date->format('j M').' · '
-                    .$this->hourLabel($booking->start_hour).' · '
+                    .hour_label($booking->start_hour).' · '
                     .$booking->hours.' hr';
 
                 $lines[] = [
@@ -272,10 +272,5 @@ class PosController extends Controller
         }
 
         return $lines;
-    }
-
-    private function hourLabel(int $hour): string
-    {
-        return ($hour % 12 === 0 ? 12 : $hour % 12).':00 '.($hour < 12 || $hour === 24 ? 'AM' : 'PM');
     }
 }

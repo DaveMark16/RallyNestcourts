@@ -1,7 +1,3 @@
-@php
-    $hourLabel = fn (int $hour) => ($hour % 12 === 0 ? 12 : $hour % 12).':00 '.($hour < 12 || $hour === 24 ? 'AM' : 'PM');
-@endphp
-
 <x-customer-layout :title="__('Booked')">
     <div class="rn-steps">
         <span class="done">1 Choose a slot</span>
@@ -28,7 +24,7 @@
         </div>
         <div class="rn-kv">
             <span>Time</span>
-            <span>{{ $hourLabel($booking->start_hour) }} to {{ $hourLabel($booking->start_hour + $booking->hours) }}</span>
+            <span>{{ hour_label($booking->start_hour) }} to {{ hour_label($booking->start_hour + $booking->hours) }}</span>
         </div>
         <div class="rn-kv">
             <span>Total</span>

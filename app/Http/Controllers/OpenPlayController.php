@@ -7,12 +7,10 @@ use App\Models\Court;
 use App\Models\OpenPlayGame;
 use App\Models\OpenPlayPlayer;
 use App\Models\OpenPlaySession;
-use App\Models\Setting;
 use App\Services\Availability;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class OpenPlayController extends Controller
@@ -62,11 +60,13 @@ class OpenPlayController extends Controller
         $hours = (int) $data['hours'];
 
         // The courts must be free for the whole session.
-        foreach ($data['courts'] as $courtId) {
-            if (! $availability->isFree((int) $courtId, $date, $startHour, $hours)) {
+        $chosen = Court::query()->whereIn('id', $data['courts'])->get()->keyBy('id');
+
+        foreach ($chosen as $court) {
+            if (! $availability->isFree($court->id, $date, $startHour, $hours)) {
                 return back()
                     ->withInput()
-                    ->withErrors(['courts' => 'Court '.$courtId.' is not free for that time.']);
+                    ->withErrors(['courts' => $court->name.' is not free for that time.']);
             }
         }
 
@@ -279,7 +279,9 @@ class OpenPlayController extends Controller
             return back()->withErrors(['session' => 'This session is already closed.']);
         }
 
-        $session->update(['status' => 'cancelled' === $request->input('status') ? 'cancelled' : 'closed']);
+        $session->update([
+            'status' => $request->input('status') === 'cancelled' ? 'cancelled' : 'closed',
+        ]);
 
         AuditLog::record('openplay.closed', $session, [
             'session_id' => $session->id,
