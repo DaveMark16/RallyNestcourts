@@ -350,9 +350,19 @@ body.rn-body {
     }
 }
 
+@media (max-width: 900px) {
+    /* the table scrolls sideways; keep its scroll bar off the last row */
+    .rn-table-scroll {
+        padding-bottom: 15px;
+    }
+}
+
 @media (max-width: 520px) {
     .rn-cards {
         grid-template-columns: 1fr;
+    }
+    .rn-filters .rn-field-wide {
+        flex: 1 1 100%;
     }
 }
 
@@ -494,6 +504,18 @@ a.rn-slot.free:hover {
 }
 
 /* tables */
+.rn-table-scroll {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+.rn-table-scroll .rn-table {
+    min-width: 760px;
+}
+.rn-table-scroll .rn-table th,
+.rn-table-scroll .rn-table td {
+    white-space: nowrap;
+}
 .rn-table {
     width: 100%;
     border-collapse: collapse;

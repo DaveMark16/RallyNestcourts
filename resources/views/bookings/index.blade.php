@@ -26,7 +26,7 @@
                 <option value="walkin" @selected($source === 'walkin')>Walk-in</option>
             </select>
         </label>
-        <label class="rn-field">Search
+        <label class="rn-field rn-field-wide">Search
             <input type="search" name="q" value="{{ $query }}" placeholder="Reference, name or mobile">
         </label>
         <button type="submit" class="rn-btn primary">Show</button>
@@ -45,6 +45,7 @@
         @if ($bookings->isEmpty())
             <p class="rn-note">No booking for this filter.</p>
         @else
+            <div class="rn-table-scroll">
             <table class="rn-table">
                 <thead>
                     <tr>
@@ -93,6 +94,7 @@
                     @endforeach
                 </tbody>
             </table>
+            </div>
 
             <div class="rn-pager">
                 <span class="rn-note">
