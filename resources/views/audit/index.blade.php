@@ -1,11 +1,11 @@
-<x-staff-layout :title="__('Audit log')">
+<x-staff-layout :title="__('Audit logs')">
     @php
         $actionLabel = fn (string $action) => ucfirst(str_replace(['.', '_'], ' ', $action));
     @endphp
 
     <div class="rn-page-head">
         <div>
-            <h1 class="rn-h1">Audit log</h1>
+            <h1 class="rn-h1">Audit logs</h1>
             <p class="rn-sub">Every change in the business: who did it, when, and on which record.</p>
         </div>
         <span class="rn-badge">{{ $logs->total() }} {{ $logs->total() === 1 ? 'entry' : 'entries' }}</span>

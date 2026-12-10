@@ -17,10 +17,10 @@
         ['label' => 'Reschedule requests', 'route' => 'reschedules.index', 'roles' => ['owner', 'manager'], 'badge' => $pendingReschedules],
         ['label' => "Today's courts", 'route' => 'courts.index', 'roles' => ['manager', 'onsite_manager']],
         ['label' => 'POS', 'route' => 'pos.index', 'roles' => ['manager', 'onsite_manager']],
+        ['label' => 'Reports', 'route' => 'reports.index', 'roles' => ['owner', 'manager']],
         ['label' => 'Inventory', 'route' => 'inventory.index', 'roles' => ['owner', 'manager', 'onsite_manager']],
         ['label' => 'Walk-in reschedule', 'route' => 'walkin-reschedule.index', 'roles' => ['onsite_manager']],
-        ['label' => 'Reports', 'route' => 'reports.index', 'roles' => ['owner', 'manager']],
-        ['label' => 'Audit log', 'route' => 'audit.index', 'roles' => ['owner', 'manager']],
+        ['label' => 'Audit logs', 'route' => 'audit.index', 'roles' => ['owner', 'manager']],
         ['label' => 'Settings', 'route' => 'settings.index', 'roles' => ['owner', 'manager']],
     ], fn (array $item) => in_array($user->role, $item['roles'], true)));
 @endphp
