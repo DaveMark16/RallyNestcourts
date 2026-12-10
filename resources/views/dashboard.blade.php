@@ -1,20 +1,15 @@
 @php
-    $style = [
-        'owner' => 'You can change the rates, the courts and the staff accounts.',
-        'manager' => 'You can see every booking, report and setting of the business.',
-        'onsite_manager' => 'You handle the courts, the walk-in customers and the stock today.',
-    ][$user->role] ?? '';
+    $chartTop = $chartMax > 0 ? (float) (ceil($chartMax / 1000) * 1000) : 0;
 @endphp
 
 <x-staff-layout :title="__('Dashboard')">
     <div class="rn-page-head">
         <div>
             <h1 class="rn-h1">Dashboard</h1>
-            <p class="rn-sub">Welcome, {{ $user->name }}. {{ $style }}</p>
+            <p class="rn-sub">{{ now()->format('D, j M Y') }}</p>
         </div>
         <div class="rn-head-actions">
-            <span class="rn-badge green live">{{ now()->format('D, j M Y') }}</span>
-            <a class="rn-btn" href="{{ route('reports.sales') }}">View reports</a>
+            <a class="rn-btn" href="{{ route('reports.index') }}">View reports</a>
         </div>
     </div>
 
@@ -27,8 +22,8 @@
 
         <div class="rn-card">
             <span class="rn-label">Today's sales</span>
-            <span class="rn-value">₱{{ number_format($todaySales, 2) }}</span>
-            <span class="rn-note">Counter sales and online court fees</span>
+            <span class="rn-value">₱{{ number_format($todaySales, 0) }}</span>
+            <span class="rn-note">Court fees, items and fees</span>
         </div>
 
         <div class="rn-card">
@@ -50,7 +45,7 @@
                 <div class="rn-kv">
                     <h3>Sales, last 14 days</h3>
                     <span class="rn-note">
-                        ₱{{ number_format($chartTotal, 2) }}
+                        ₱{{ number_format($chartTotal, 0) }}
                         @if ($change !== null)
                             · {{ $change >= 0 ? '+' : '−' }}{{ abs($change) }}% vs the 14 days before
                         @else
@@ -60,19 +55,30 @@
                 </div>
 
                 @if ($chartTotal > 0)
-                    <div class="rn-bars">
-                        @foreach ($days as $day)
-                            <div class="rn-bar-wrap"
-                                 title="{{ $day['date']->format('D, j M') }}: ₱{{ number_format($day['total'], 2) }}">
-                                <span class="rn-bar {{ $loop->last ? 'now' : '' }}"
-                                      style="height: {{ $day['total'] > 0 ? max(2, round($day['total'] / $chartMax * 100)) : 0 }}%"></span>
-                            </div>
-                        @endforeach
-                    </div>
+                    <div class="rn-chart-wrap">
+                        <div class="rn-chart-y">
+                            <span>₱{{ number_format($chartTop, 0) }}</span>
+                            <span>₱{{ number_format($chartTop / 2, 0) }}</span>
+                            <span>₱0</span>
+                        </div>
 
-                    <div class="rn-bar-axis">
-                        <span>{{ $days->first()['label'] }}</span>
-                        <span>Today</span>
+                        <div class="rn-chart-plot">
+                            <div class="rn-chart">
+                                @foreach ($days as $day)
+                                    <div class="rn-chart-col {{ $loop->last ? 'now' : '' }}">
+                                        <div class="rn-chart-bar"
+                                             style="height: {{ max(2, (int) round($day['total'] / $chartTop * 100)) }}%"
+                                             title="{{ $day['date']->format('D, j M') }}: ₱{{ number_format($day['total'], 2) }}"></div>
+                                    </div>
+                                @endforeach
+                            </div>
+
+                            <div class="rn-chart-x">
+                                @foreach ($days as $day)
+                                    <span>{{ $day['date']->format('j') }}</span>
+                                @endforeach
+                            </div>
+                        </div>
                     </div>
                 @else
                     <p class="rn-note">No sales in the last 14 days.</p>
