@@ -83,6 +83,26 @@
                 </label>
                 <button type="submit" class="rn-btn primary">Add staff</button>
             </form>
+
+            <form method="POST" action="{{ route('staff-accounts.password') }}" class="rn-form rn-form-sep">
+                @csrf
+
+                <h3>Set a new password</h3>
+
+                <label class="rn-field">Staff
+                    <select name="user_id" required>
+                        @foreach ($staff as $user)
+                            <option value="{{ $user->id }}">{{ $user->name }} · {{ $user->email }}</option>
+                        @endforeach
+                    </select>
+                </label>
+
+                <label class="rn-field">New password
+                    <input type="password" name="password" minlength="8" required>
+                </label>
+
+                <button type="submit" class="rn-btn">Set password</button>
+            </form>
         </aside>
     </div>
 </x-staff-layout>

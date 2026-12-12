@@ -730,6 +730,11 @@ a.rn-slot.free:hover {
     flex-direction: column;
     gap: 12px;
 }
+.rn-form-sep {
+    margin-top: 22px;
+    padding-top: 20px;
+    border-top: 1px solid var(--rn-line2);
+}
 .rn-field {
     display: flex;
     flex-direction: column;

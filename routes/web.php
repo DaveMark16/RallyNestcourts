@@ -92,6 +92,7 @@ Route::middleware('auth')->group(function () {
 
         Route::get('/staff', [StaffAccountController::class, 'index'])->name('staff-accounts.index');
         Route::post('/staff', [StaffAccountController::class, 'store'])->name('staff-accounts.store');
+        Route::post('/staff/password', [StaffAccountController::class, 'password'])->name('staff-accounts.password');
         Route::patch('/staff/{user}', [StaffAccountController::class, 'update'])->name('staff-accounts.update');
 
         Route::get('/courts-manage', [CourtManageController::class, 'index'])->name('courts-manage.index');

@@ -44,6 +44,27 @@ class StaffAccountController extends Controller
         return back()->with('status', 'Staff account created for '.$user->name.'.');
     }
 
+    /**
+     * Set a new password for an existing staff member.
+     */
+    public function password(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'user_id' => ['required', 'integer', 'exists:users,id'],
+            'password' => ['required', 'string', 'min:8'],
+        ]);
+
+        $user = User::findOrFail($data['user_id']);
+        $user->update(['password' => $data['password']]);
+
+        AuditLog::record('staff.password', $user, [
+            'name' => $user->name,
+            'email' => $user->email,
+        ]);
+
+        return back()->with('status', 'New password set for '.$user->name.'.');
+    }
+
     public function update(Request $request, User $user): RedirectResponse
     {
         $data = $request->validate([
