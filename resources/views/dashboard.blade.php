@@ -116,12 +116,10 @@
                             <div class="rn-tl-cells">
                                 @foreach ($row['cells'] as $cell)
                                     <span class="rn-tl-cell {{ $cell['state'] }}">
-                                        @if (in_array($cell['state'], ['booked', 'openplay', 'blocked'], true))
-                                            <span class="rn-tl-tip">
-                                                <span class="rn-tl-tip-when">{{ $row['court']->name }} · {{ hour_label($cell['hour']) }} to {{ hour_label($cell['hour'] + 1) }}</span>
-                                                <strong>{{ $cell['text'] }}</strong>
-                                            </span>
-                                        @endif
+                                        <span class="rn-tl-tip">
+                                            <span class="rn-tl-tip-when">{{ $row['court']->name }} · {{ hour_label($cell['hour']) }} to {{ hour_label($cell['hour'] + 1) }}</span>
+                                            <strong>{{ $cell['text'] }}</strong>
+                                        </span>
                                     </span>
                                 @endforeach
                                 @if ($nowLeft !== null)

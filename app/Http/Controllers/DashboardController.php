@@ -48,12 +48,13 @@ class DashboardController extends Controller
         $sessions = OpenPlaySession::query()
             ->whereDate('session_date', $today)
             ->where('status', 'open')
-            ->withCount('players')
+            ->with('courts')
+            ->withCount(['players' => fn ($query) => $query->where('status', '!=', 'cancelled')])
             ->orderBy('start_hour')
             ->get();
 
         [$days, $chartTotal, $change] = $this->salesDays($today);
-        $courtRows = $this->courtRows($data);
+        $courtRows = $this->courtRows($data, $sessions);
 
         return view('dashboard', [
             'user' => auth()->user(),
@@ -157,9 +158,9 @@ class DashboardController extends Controller
      * @param  array{courts: Collection<int, Court>, hours: list<int>, grid: array<int, array<int, array{state: string, booking: ?Booking}>>}  $data
      * @return Collection<int, array{court: Court, cells: list<array{hour: int, state: string, text: string}>, used: int}>
      */
-    private function courtRows(array $data): Collection
+    private function courtRows(array $data, Collection $sessions): Collection
     {
-        return $data['courts']->map(function (Court $court) use ($data) {
+        return $data['courts']->map(function (Court $court) use ($data, $sessions) {
             $cells = [];
             $used = 0;
 
@@ -168,7 +169,7 @@ class DashboardController extends Controller
 
                 $text = match ($cell['state']) {
                     'booked' => $cell['booking']->customer_name.' · '.($cell['booking']->source === 'walkin' ? 'Walk-in' : 'Online'),
-                    'openplay' => 'Open play',
+                    'openplay' => 'Open play · '.$this->playersInLine($sessions, (int) $court->id, (int) $hour).' in line',
                     'blocked' => 'Unavailable',
                     'past' => 'Past',
                     default => 'Free',
@@ -183,6 +184,18 @@ class DashboardController extends Controller
 
             return ['court' => $court, 'cells' => $cells, 'used' => $used];
         });
+    }
+
+    /**
+     * How many players wait in the open play session that covers this court hour.
+     */
+    private function playersInLine(Collection $sessions, int $courtId, int $hour): int
+    {
+        $session = $sessions->first(fn (OpenPlaySession $session) => $session->courts->contains('id', $courtId)
+            && $hour >= $session->start_hour
+            && $hour < $session->start_hour + $session->hours);
+
+        return (int) ($session->players_count ?? 0);
     }
 
     /**
