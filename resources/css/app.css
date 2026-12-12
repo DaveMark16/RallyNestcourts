@@ -511,6 +511,101 @@ body.rn-body {
 .rn-btn.block {
     width: 100%;
 }
+
+/* open play session: one card per court, the line below, check-in on the right */
+.rn-op-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+.rn-op-courts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 16px;
+}
+.rn-op-court {
+    gap: 12px;
+    padding: 16px;
+}
+.rn-op-court-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+.rn-op-court-name {
+    display: inline-flex;
+    align-items: center;
+    font-size: 16px;
+    font-weight: 500;
+}
+.rn-op-card {
+    min-height: 380px;
+}
+.rn-op-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+.rn-op-head h3 {
+    font-size: 18px;
+}
+.rn-op-scroll {
+    max-height: calc(100vh - 470px);
+    min-height: 240px;
+    overflow-y: auto;
+    padding-right: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.rn-op-label {
+    font-size: 13px;
+    color: var(--rn-t3);
+    padding: 8px 4px 4px;
+}
+.rn-op-row {
+    display: grid;
+    grid-template-columns: 24px 1fr auto;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 15px;
+}
+.rn-op-row.next {
+    background: var(--rn-raised);
+}
+.rn-op-rank {
+    color: var(--rn-t3);
+    font-size: 13px;
+}
+.rn-op-name {
+    color: var(--rn-t1);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.rn-checkin-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 0;
+    border-top: 1px solid var(--rn-line);
+}
+.rn-checkin-row:first-of-type {
+    border-top: 0;
+    padding-top: 0;
+}
+.rn-checkin-row b {
+    display: block;
+    font-size: 14px;
+    font-weight: 500;
+}
 .rn-grid {
     width: 100%;
     border-collapse: separate;

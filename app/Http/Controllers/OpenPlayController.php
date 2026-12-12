@@ -113,12 +113,18 @@ class OpenPlayController extends Controller
     {
         $session->load(['courts', 'players', 'games.players', 'games.court']);
 
-        $activeGamePlayerIds = $session->games
-            ->whereNull('ended_at')
+        $activeGames = $session->games->whereNull('ended_at')->values();
+
+        $activeGamePlayerIds = $activeGames
             ->flatMap(fn (OpenPlayGame $game) => $game->players->pluck('id'))
             ->all();
 
-        $queuedPlayers = $session->players
+        // Cancelled players left the session, so they are not in the line.
+        $players = $session->players->where('status', '!=', 'cancelled');
+
+        // A player joins the line after the fee is paid at the desk.
+        $queuedPlayers = $players
+            ->where('status', 'paid')
             ->whereNotIn('id', $activeGamePlayerIds)
             ->sortBy('queue_position')
             ->values();
@@ -126,8 +132,11 @@ class OpenPlayController extends Controller
         return view('open-play.show', [
             'session' => $session,
             'queuedPlayers' => $queuedPlayers,
-            'activeGames' => $session->games->whereNull('ended_at')->values(),
-            'finishedGames' => $session->games->whereNotNull('ended_at')->values(),
+            'courtGames' => $activeGames->keyBy('court_id'),
+            'pendingPlayers' => $players->where('status', 'pending')->sortBy('queue_position')->values(),
+            'signedUp' => $players->count(),
+            'checkedIn' => $players->where('status', 'paid')->count(),
+            'gamesPlayed' => $session->games->whereNotNull('ended_at')->count(),
             'fee' => (float) $session->fee,
         ]);
     }
@@ -145,7 +154,7 @@ class OpenPlayController extends Controller
 
         // Lock the session while the cap and the next place in line are read,
         // so two clicks cannot take the last place.
-        DB::transaction(function () use ($session, $data) {
+        $player = DB::transaction(function () use ($session, $data) {
             $fresh = OpenPlaySession::query()->whereKey($session->id)->lockForUpdate()->firstOrFail();
 
             if ($fresh->status !== 'open') {
@@ -174,9 +183,26 @@ class OpenPlayController extends Controller
                 'name' => $player->name,
                 'position' => $player->queue_position,
             ]);
+
+            return $player;
         });
 
-        return back()->with('status', $player->name.' added to the line.');
+        // The walk-in joins the line once the desk pays the fee in the POS.
+        $cart = session('pos_cart', []);
+        $cart[] = [
+            'kind' => 'open_play_fee',
+            'item_id' => null,
+            'booking_id' => null,
+            'player_id' => $player->id,
+            'description' => 'Open play · '.$player->name.' · '.$session->session_date->format('j M'),
+            'quantity' => 1,
+            'unit_price' => (float) $session->fee,
+        ];
+        session(['pos_cart' => $cart]);
+
+        return redirect()
+            ->route('pos.index')
+            ->with('status', $player->name.' is in the line. The ₱'.number_format((float) $session->fee, 2).' fee is in the cart.');
     }
 
     /**
@@ -184,7 +210,11 @@ class OpenPlayController extends Controller
      */
     public function startGame(Request $request, OpenPlaySession $session): RedirectResponse
     {
-        $game = DB::transaction(function () use ($session) {
+        $data = $request->validate([
+            'court_id' => ['nullable', 'integer'],
+        ]);
+
+        $game = DB::transaction(function () use ($session, $data) {
             // One lock on the session row: a double click cannot put the same
             // four players on two courts.
             $fresh = OpenPlaySession::query()->whereKey($session->id)->lockForUpdate()->firstOrFail();
@@ -210,9 +240,22 @@ class OpenPlayController extends Controller
                 throw ValidationException::withMessages(['game' => 'You need 4 players in the line to start a game.']);
             }
 
-            $freeCourt = $fresh->courts()
-                ->whereNotIn('id', $fresh->games()->whereNull('ended_at')->pluck('court_id'))
-                ->first();
+            // The "Call next 4" button on a court card names that court.
+            if (! empty($data['court_id'])) {
+                $freeCourt = $fresh->courts()->whereKey((int) $data['court_id'])->first();
+
+                if (! $freeCourt) {
+                    throw ValidationException::withMessages(['game' => 'That court is not part of this session.']);
+                }
+
+                if ($fresh->games()->whereNull('ended_at')->where('court_id', $freeCourt->id)->exists()) {
+                    throw ValidationException::withMessages(['game' => $freeCourt->name.' already has a game.']);
+                }
+            } else {
+                $freeCourt = $fresh->courts()
+                    ->whereNotIn('id', $fresh->games()->whereNull('ended_at')->pluck('court_id'))
+                    ->first();
+            }
 
             if (! $freeCourt) {
                 throw ValidationException::withMessages(['game' => 'No free court for this session.']);
@@ -232,10 +275,10 @@ class OpenPlayController extends Controller
                 'players' => $queued->pluck('name')->all(),
             ]);
 
-            return $game;
+            return ['game' => $game, 'court' => $freeCourt];
         });
 
-        return back()->with('status', 'Game started on '.$freeCourt->name.'.');
+        return back()->with('status', 'Game started on '.$game['court']->name.'.');
     }
 
     /**
