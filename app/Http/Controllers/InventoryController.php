@@ -21,23 +21,23 @@ class InventoryController extends Controller
     public function index(Request $request): View
     {
         $items = Item::query()->orderBy('category')->orderBy('name')->get();
+        $lowItems = $items->filter(fn (Item $item) => $item->isLow())->values();
+        $lowOnly = $request->boolean('low');
+
+        $panel = (string) $request->query('panel', 'in');
+        $panel = in_array($panel, ['in', 'adjust', 'new', 'edit'], true) ? $panel : 'in';
 
         return view('inventory.index', [
             'items' => $items,
-            'lowCount' => $items->filter(fn (Item $item) => $item->isLow())->count(),
-            'stockValue' => round($items
-                ->where('is_sellable', true)
-                ->sum(fn (Item $item) => (float) $item->price * $item->stock), 2),
-            'creating' => $request->boolean('new'),
-            'editing' => $request->filled('edit')
-                ? $items->firstWhere('id', (int) $request->query('edit'))
+            'shown' => $lowOnly ? $lowItems : $items,
+            'lowOnly' => $lowOnly,
+            'lowCount' => $lowItems->count(),
+            'lowNames' => $lowItems->pluck('name')->all(),
+            'panel' => $panel,
+            'editing' => $panel === 'edit' && $request->filled('item')
+                ? $items->firstWhere('id', (int) $request->query('item'))
                 : null,
             'categories' => $items->pluck('category')->unique()->sort()->values(),
-            'recent' => StockMovement::query()
-                ->with(['item', 'user'])
-                ->orderByDesc('id')
-                ->limit(10)
-                ->get(),
         ]);
     }
 
@@ -179,6 +179,19 @@ class InventoryController extends Controller
             : $item->name.' counted at '.$after.'.';
 
         return redirect()->route('inventory.index')->with('status', $message);
+    }
+
+    /**
+     * The stock panel on the inventory page picks the item in a dropdown, so it
+     * posts to this route and then reuses the per-item stock logic.
+     */
+    public function stockFromPanel(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'item_id' => ['required', 'integer', 'exists:items,id'],
+        ]);
+
+        return $this->stock($request, Item::query()->findOrFail((int) $data['item_id']));
     }
 
     public function movements(Request $request): View

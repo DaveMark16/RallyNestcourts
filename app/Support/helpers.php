@@ -15,6 +15,37 @@ function hour_label(int $hour): string
 }
 
 /**
+ * A short age for a timestamp, for example "Today, 2:10 PM", "3 days ago"
+ * or "Last week".
+ */
+function when_label(?CarbonInterface $at): string
+{
+    if (! $at) {
+        return '—';
+    }
+
+    if ($at->isToday()) {
+        return 'Today, '.$at->format('g:i A');
+    }
+
+    if ($at->isYesterday()) {
+        return 'Yesterday, '.$at->format('g:i A');
+    }
+
+    $days = (int) $at->copy()->startOfDay()->diffInDays(now()->startOfDay());
+
+    if ($days <= 6) {
+        return $days.' '.($days === 1 ? 'day' : 'days').' ago';
+    }
+
+    if ($days <= 13) {
+        return 'Last week';
+    }
+
+    return $at->format('j M Y');
+}
+
+/**
  * A date and an hour in one label, for example "Mon, 9 Dec · 5:00 PM".
  */
 function slot_label(CarbonInterface $date, int $hour): string

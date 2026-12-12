@@ -62,6 +62,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/inventory', [InventoryController::class, 'index'])->name('inventory.index');
         Route::post('/inventory', [InventoryController::class, 'store'])->name('inventory.store');
         Route::get('/inventory/movements', [InventoryController::class, 'movements'])->name('inventory.movements');
+        Route::post('/inventory/stock', [InventoryController::class, 'stockFromPanel'])->name('inventory.stock-panel');
         Route::patch('/inventory/{item}', [InventoryController::class, 'update'])->name('inventory.update');
         Route::post('/inventory/{item}/stock', [InventoryController::class, 'stock'])->name('inventory.stock');
     });
