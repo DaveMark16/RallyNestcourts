@@ -24,6 +24,25 @@
         ['label' => 'Settings', 'route' => 'settings.index', 'roles' => ['owner', 'manager']],
     ], fn (array $item) => in_array($user->role, $item['roles'], true)));
 
+    // The onsite manager runs the session, so "Open play" opens the session
+    // page itself, not the list with the new session form.
+    if ($user->role === 'onsite_manager') {
+        $nextSession = \App\Models\OpenPlaySession::query()
+            ->where('status', 'open')
+            ->whereDate('session_date', '>=', today())
+            ->orderBy('session_date')
+            ->orderBy('start_hour')
+            ->first();
+
+        if ($nextSession) {
+            foreach ($nav as $index => $item) {
+                if ($item['route'] === 'open-play.index') {
+                    $nav[$index]['href'] = route('open-play.show', $nextSession);
+                }
+            }
+        }
+    }
+
     // The onsite manager starts on the court grid, so that link comes first.
     if ($user->role === 'onsite_manager') {
         $onsiteOrder = [
@@ -74,7 +93,7 @@
                     $isOn = request()->routeIs($item['route'])
                         || ($item['route'] === 'open-play.index' && request()->routeIs('open-play.*'));
                 @endphp
-                <a href="{{ route($item['route']) }}"
+                <a href="{{ $item['href'] ?? route($item['route']) }}"
                    class="rn-nav {{ $isOn ? 'on' : '' }}"
                    @if ($isOn) aria-current="page" @endif>
                     <span>{{ $item['label'] }}</span>
