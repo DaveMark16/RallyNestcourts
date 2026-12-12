@@ -699,6 +699,14 @@ a.rn-slot.free:hover {
     background: var(--rn-warn-bg);
     color: var(--rn-warn);
 }
+/* a paid or confirmed row: soft green pill, as in the prototype */
+.rn-badge.ok {
+    background: var(--rn-green-soft);
+    color: #3f5f0c;
+    border-radius: 8px;
+    padding: 3px 10px;
+    font-size: 13px;
+}
 .rn-flash {
     background: var(--rn-green-soft);
     color: #3f5f0c;
