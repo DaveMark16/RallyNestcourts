@@ -29,7 +29,6 @@
         <label class="rn-field rn-field-wide">Search
             <input type="search" name="q" value="{{ $query }}" placeholder="Reference, name or mobile">
         </label>
-        <a class="rn-btn" href="{{ route('bookings.index') }}">Reset</a>
     </form>
 
     @if ($errors->any())
