@@ -23,6 +23,19 @@
         ['label' => 'Audit logs', 'route' => 'audit.index', 'roles' => ['owner', 'manager']],
         ['label' => 'Settings', 'route' => 'settings.index', 'roles' => ['owner', 'manager']],
     ], fn (array $item) => in_array($user->role, $item['roles'], true)));
+
+    // The onsite manager starts on the court grid, so that link comes first.
+    if ($user->role === 'onsite_manager') {
+        $onsiteOrder = [
+            'courts.index' => 0,
+            'open-play.index' => 1,
+            'pos.index' => 2,
+            'inventory.index' => 3,
+            'walkin-reschedule.index' => 4,
+        ];
+
+        usort($nav, fn (array $a, array $b) => ($onsiteOrder[$a['route']] ?? 99) <=> ($onsiteOrder[$b['route']] ?? 99));
+    }
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
