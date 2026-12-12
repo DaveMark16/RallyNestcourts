@@ -4,9 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\Booking;
+use App\Models\Court;
 use App\Models\Setting;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class SettingController extends Controller
@@ -18,6 +20,7 @@ class SettingController extends Controller
     {
         return view('settings.index', [
             'setting' => Setting::current(),
+            'courtCount' => Court::query()->count(),
         ]);
     }
 
@@ -29,9 +32,21 @@ class SettingController extends Controller
             'open_play_fee' => ['required', 'numeric', 'min:0', 'max:100000'],
             'open_hour' => ['required', 'integer', 'min:0', 'max:23'],
             'close_hour' => ['required', 'integer', 'min:1', 'max:24', 'gt:open_hour'],
+            'courts' => ['nullable', 'integer', 'min:1', 'max:8'],
         ]);
 
         $setting = Setting::current();
+        $courtCount = (int) ($data['courts'] ?? Court::query()->count());
+
+        if ($courtCount < Court::query()->count()) {
+            $blocked = $this->courtWithRecords($courtCount);
+
+            if ($blocked) {
+                return back()
+                    ->withInput()
+                    ->withErrors(['courts' => $blocked->name.' still has bookings or open play. Remove them first, or keep the count as it is.']);
+            }
+        }
 
         // A shorter day must not leave a booking outside the open hours.
         $openHour = (int) $data['open_hour'];
@@ -70,6 +85,8 @@ class SettingController extends Controller
             'close_hour' => $closeHour,
         ]);
 
+        $this->setCourtCount($courtCount);
+
         AuditLog::record('settings.updated', $setting, [
             'before' => $before,
             'after' => $setting->only([
@@ -80,5 +97,59 @@ class SettingController extends Controller
         return redirect()
             ->route('settings.index')
             ->with('status', 'Settings saved.');
+    }
+
+    /**
+     * A court above the new count that still holds a booking, an open play
+     * game or a request. It cannot be removed.
+     */
+    private function courtWithRecords(int $keep): ?Court
+    {
+        $extra = Court::query()
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get()
+            ->slice($keep);
+
+        return $extra->first(fn (Court $court) => $this->courtIsUsed($court));
+    }
+
+    private function courtIsUsed(Court $court): bool
+    {
+        return $court->bookings()->exists()
+            || DB::table('reschedule_requests')->where('court_id', $court->id)->exists()
+            || DB::table('open_play_session_courts')->where('court_id', $court->id)->exists()
+            || DB::table('open_play_games')->where('court_id', $court->id)->exists();
+    }
+
+    /**
+     * Add courts at the end, or remove the free ones at the end.
+     */
+    private function setCourtCount(int $count): void
+    {
+        $courts = Court::query()->orderBy('sort_order')->orderBy('id')->get();
+
+        if ($count < $courts->count()) {
+            foreach ($courts->slice($count) as $court) {
+                AuditLog::record('court.removed', $court, ['name' => $court->name]);
+                $court->delete();
+            }
+
+            return;
+        }
+
+        $highest = $courts->last()?->sort_order ?? 0;
+
+        for ($number = $courts->count() + 1; $number <= $count; $number++) {
+            $highest++;
+
+            $court = Court::create([
+                'name' => 'Court '.$number,
+                'sort_order' => $highest,
+                'is_active' => true,
+            ]);
+
+            AuditLog::record('court.created', $court, ['name' => $court->name]);
+        }
     }
 }

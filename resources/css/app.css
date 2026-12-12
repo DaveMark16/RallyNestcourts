@@ -483,6 +483,15 @@ body.rn-body {
     z-index: 1;
     background: var(--rn-card);
 }
+/* settings: fields sit side by side under a small heading */
+.rn-field-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+.rn-field-row > .rn-field {
+    flex: 1 1 150px;
+}
 .rn-grid {
     width: 100%;
     border-collapse: separate;
