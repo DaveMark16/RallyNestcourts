@@ -53,6 +53,9 @@ class DashboardController extends Controller
             ->orderBy('start_hour')
             ->get();
 
+        // The same count feeds the "Needs attention" panel and the court cards,
+        // so a cancelled player never shows up in either place.
+
         [$days, $chartTotal, $change] = $this->salesDays($today);
         $courtRows = $this->courtRows($data, $sessions);
 
