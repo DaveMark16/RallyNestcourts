@@ -1,34 +1,37 @@
 <x-staff-layout :title="__('Audit logs')">
     @php
         $actionLabel = fn (string $action) => ucfirst(str_replace(['.', '_'], ' ', $action));
+        $roleLabel = function ($log) {
+            if (! $log->user_id) {
+                return 'Customer';
+            }
+
+            return match ($log->user?->role) {
+                'owner' => 'Owner',
+                'manager' => 'Manager',
+                'onsite_manager' => 'Onsite',
+                default => '—',
+            };
+        };
+        $stamp = fn ($at) => $at->isToday()
+            ? 'Today, '.$at->format('g:i A')
+            : ($at->isYesterday() ? 'Yesterday, '.$at->format('g:i A') : $at->format('j M Y, g:i A'));
+        $filters = array_filter([
+            'from' => $from->toDateString(),
+            'to' => $to->toDateString(),
+            'action' => $action,
+            'user' => $user,
+            'q' => $query,
+        ], fn ($value) => $value !== '' && $value !== null);
     @endphp
 
     <div class="rn-page-head">
         <div>
             <h1 class="rn-h1">Audit logs</h1>
-            <p class="rn-sub">Every change in the business: who did it, when, and on which record.</p>
+            <p class="rn-sub">Who did what, and when. Read-only.</p>
         </div>
-        <span class="rn-badge">{{ $logs->total() }} {{ $logs->total() === 1 ? 'entry' : 'entries' }}</span>
+        <a class="rn-btn" href="{{ route('audit.index', $filters + ['export' => 'csv']) }}">Export CSV</a>
     </div>
-
-    <form method="GET" action="{{ route('audit.index') }}" class="rn-filters">
-        <label class="rn-field">From
-            <input type="date" name="from" value="{{ $from->toDateString() }}">
-        </label>
-        <label class="rn-field">To
-            <input type="date" name="to" value="{{ $to->toDateString() }}">
-        </label>
-        <label class="rn-field">Action
-            <select name="action">
-                <option value="">All actions</option>
-                @foreach ($actions as $name)
-                    <option value="{{ $name }}" @selected($action === $name)>{{ $actionLabel($name) }}</option>
-                @endforeach
-            </select>
-        </label>
-        <button type="submit" class="rn-btn primary">Show</button>
-        <a class="rn-btn" href="{{ route('audit.index') }}">Reset</a>
-    </form>
 
     @if ($errors->any())
         <div class="rn-err">
@@ -39,47 +42,76 @@
     @endif
 
     <div class="rn-card">
-        @if ($logs->isEmpty())
-            <p class="rn-note">No entry for these dates and this action.</p>
-        @else
-            <table class="rn-table">
-                <thead>
-                    <tr>
-                        <th>When</th>
-                        <th>Staff</th>
-                        <th>Action</th>
-                        <th>Record</th>
-                        <th>Details</th>
-                        <th>IP</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach ($logs as $log)
-                        <tr>
-                            <td>{{ $log->created_at->format('j M Y, g:i A') }}</td>
-                            <td>{{ $log->actor_label ?? 'Guest' }}</td>
-                            <td>{{ $actionLabel($log->action) }}</td>
-                            <td>
-                                {{ $log->record_type }}
-                                @if ($log->record_id)
-                                    <span class="rn-note">#{{ $log->record_id }}</span>
-                                @endif
-                            </td>
-                            <td>
-                                @forelse (($log->details ?? []) as $key => $value)
-                                    <div class="rn-note">
-                                        {{ $key }}:
-                                        {{ is_array($value) ? json_encode($value) : $value }}
-                                    </div>
-                                @empty
-                                    <span class="rn-note">—</span>
-                                @endforelse
-                            </td>
-                            <td class="rn-note">{{ $log->ip ?? '—' }}</td>
-                        </tr>
+        <form method="GET" action="{{ route('audit.index') }}" class="rn-audit-filters">
+            <label class="rn-field rn-field-wide">Search
+                <input type="search" name="q" value="{{ $query }}" placeholder="Ref, item or name">
+            </label>
+
+            <label class="rn-field">User
+                <select name="user" onchange="this.form.submit()">
+                    <option value="">All users</option>
+                    <option value="customer" @selected($user === 'customer')>Customer</option>
+                    @foreach ($users as $name)
+                        <option value="{{ $name }}" @selected($user === $name)>{{ $name }}</option>
                     @endforeach
-                </tbody>
-            </table>
+                </select>
+            </label>
+
+            <label class="rn-field">Action
+                <select name="action" onchange="this.form.submit()">
+                    <option value="">All actions</option>
+                    @foreach ($actions as $name)
+                        <option value="{{ $name }}" @selected($action === $name)>{{ $actionLabel($name) }}</option>
+                    @endforeach
+                </select>
+            </label>
+
+            <label class="rn-field">From
+                <input type="date" name="from" value="{{ $from->toDateString() }}" onchange="this.form.submit()">
+            </label>
+
+            <label class="rn-field">To
+                <input type="date" name="to" value="{{ $to->toDateString() }}" onchange="this.form.submit()">
+            </label>
+        </form>
+    </div>
+
+    <div class="rn-card">
+        @if ($logs->isEmpty())
+            <p class="rn-note">No entry for these filters.</p>
+        @else
+            <div class="rn-audit-scroll">
+                <table class="rn-table">
+                    <thead>
+                        <tr>
+                            <th>Date and time</th>
+                            <th>User</th>
+                            <th>Role</th>
+                            <th>Action</th>
+                            <th>Record</th>
+                            <th>Details</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($logs as $log)
+                            <tr>
+                                <td>{{ $stamp($log->created_at) }}</td>
+                                <td>{{ $log->actor_label ?? 'Customer' }}</td>
+                                <td>{{ $roleLabel($log) }}</td>
+                                <td><span class="rn-badge">{{ $actionLabel($log->action) }}</span></td>
+                                <td>
+                                    @if ($log->record_type)
+                                        {{ $log->record_type }}{{ $log->record_id ? ' #'.$log->record_id : '' }}
+                                    @else
+                                        <span class="rn-note">—</span>
+                                    @endif
+                                </td>
+                                <td>{{ \App\Http\Controllers\AuditLogController::detailText($log->details ?? []) }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
 
             <div class="rn-pager">
                 <span class="rn-note">

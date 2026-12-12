@@ -459,6 +459,30 @@ body.rn-body {
 .rn-review .rn-form {
     gap: 8px;
 }
+/* audit logs: one filter card and a tall list */
+.rn-audit-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: flex-end;
+}
+.rn-audit-filters .rn-field {
+    flex: 1 1 150px;
+}
+.rn-audit-filters .rn-field-wide {
+    flex: 3 1 240px;
+}
+.rn-audit-scroll {
+    max-height: calc(100vh - 340px);
+    min-height: 320px;
+    overflow-y: auto;
+}
+.rn-audit-scroll thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--rn-card);
+}
 .rn-grid {
     width: 100%;
     border-collapse: separate;
