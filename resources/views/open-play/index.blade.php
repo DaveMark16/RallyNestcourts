@@ -6,6 +6,7 @@
         </div>
     </div>
 
+    @unless (auth()->user()->role === 'onsite_manager')
     <div class="rn-card">
         <h3>New session</h3>
 
@@ -61,6 +62,7 @@
 
         <p class="rn-note">The session's courts and hours close for bookings, so nobody can book over it.</p>
     </div>
+    @endunless
 
     <div class="rn-card">
         <div class="rn-table-scroll">

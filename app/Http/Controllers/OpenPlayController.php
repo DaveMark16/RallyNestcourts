@@ -21,8 +21,23 @@ class OpenPlayController extends Controller
     /**
      * List of open play sessions.
      */
-    public function index(Request $request, Availability $availability): View
+    public function index(Request $request, Availability $availability): View|RedirectResponse
     {
+        // The onsite manager runs the session, so skip the list of sessions
+        // and open the next session page itself.
+        if ($request->user()->role === 'onsite_manager') {
+            $next = OpenPlaySession::query()
+                ->where('status', 'open')
+                ->whereDate('session_date', '>=', today())
+                ->orderBy('session_date')
+                ->orderBy('start_hour')
+                ->first();
+
+            if ($next) {
+                return redirect()->route('open-play.show', $next);
+            }
+        }
+
         $sessions = OpenPlaySession::query()
             ->whereDate('session_date', '>=', today())
             ->with(['courts', 'players'])
