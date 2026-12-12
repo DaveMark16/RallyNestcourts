@@ -68,8 +68,16 @@
                                 @foreach ($days as $day)
                                     <div class="rn-chart-col {{ $loop->last ? 'now' : '' }}">
                                         <div class="rn-chart-bar"
-                                             style="height: {{ max(2, (int) round($day['total'] / $chartTop * 100)) }}%"
-                                             title="{{ $day['date']->format('D, j M') }}: ₱{{ number_format($day['total'], 2) }}"></div>
+                                             style="height: {{ max(2, (int) round($day['total'] / $chartTop * 100)) }}%"></div>
+                                        <div class="rn-tip">
+                                            <span class="rn-tip-date">{{ $day['full'] }}</span>
+                                            <strong class="rn-tip-total">₱{{ number_format($day['total'], 0) }}</strong>
+                                            <div class="rn-tip-row"><span>Online bookings</span><span>₱{{ number_format($day['online'], 0) }}</span></div>
+                                            <div class="rn-tip-row"><span>Walk-ins</span><span>₱{{ number_format($day['walkins'], 0) }}</span></div>
+                                            <div class="rn-tip-row"><span>Open play</span><span>₱{{ number_format($day['openPlay'], 0) }}</span></div>
+                                            <div class="rn-tip-row"><span>Item sales</span><span>₱{{ number_format($day['items'], 0) }}</span></div>
+                                            <div class="rn-tip-row"><span>Reschedule fees</span><span>₱{{ number_format($day['reschedule'], 0) }}</span></div>
+                                        </div>
                                     </div>
                                 @endforeach
                             </div>

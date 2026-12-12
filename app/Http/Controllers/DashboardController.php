@@ -9,6 +9,7 @@ use App\Models\Item;
 use App\Models\OpenPlaySession;
 use App\Models\RescheduleRequest;
 use App\Models\Sale;
+use App\Models\SaleLine;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\Availability;
@@ -79,36 +80,58 @@ class DashboardController extends Controller
 
     /**
      * One row per day for the last 14 days, with money from the counter plus
-     * online bookings that were paid on that day.
+     * online bookings that were paid on that day. Each day also keeps where
+     * the money came from, for the chart tooltip.
      *
-     * @return array{0: Collection<int, array{date: Carbon, label: string, total: float}>, 1: float, 2: ?int}
+     * @return array{0: Collection<int, array<string, mixed>>, 1: float, 2: ?int}
      */
     private function salesDays(Carbon $today): array
     {
         $from = $today->copy()->subDays(13)->startOfDay();
+        $to = $today->copy()->endOfDay();
 
-        $counter = Sale::query()
-            ->whereBetween('sold_at', [$from, $today->copy()->endOfDay()])
-            ->get(['sold_at', 'total'])
-            ->groupBy(fn (Sale $sale) => $sale->sold_at->toDateString())
-            ->map(fn ($rows) => (float) $rows->sum('total'));
+        $lines = [];
+
+        SaleLine::query()
+            ->join('sales', 'sales.id', '=', 'sale_lines.sale_id')
+            ->whereBetween('sales.sold_at', [$from, $to])
+            ->selectRaw('sales.sold_at as sold_at, sale_lines.kind as kind, sum(sale_lines.line_total) as total')
+            ->groupBy('sales.sold_at', 'sale_lines.kind')
+            ->get()
+            ->each(function ($row) use (&$lines) {
+                $key = Carbon::parse($row->sold_at)->toDateString();
+                $lines[$key][$row->kind] = ($lines[$key][$row->kind] ?? 0) + (float) $row->total;
+            });
 
         $online = Booking::query()
             ->where('source', 'online')
             ->whereNotNull('paid_at')
-            ->whereBetween('paid_at', [$from, $today->copy()->endOfDay()])
+            ->whereBetween('paid_at', [$from, $to])
             ->get(['paid_at', 'amount'])
             ->groupBy(fn (Booking $booking) => $booking->paid_at->toDateString())
             ->map(fn ($rows) => (float) $rows->sum('amount'));
 
-        $days = collect(range(13, 0))->map(function (int $back) use ($today, $counter, $online) {
+        $days = collect(range(13, 0))->map(function (int $back) use ($today, $lines, $online) {
             $day = $today->copy()->subDays($back);
             $key = $day->toDateString();
+            $kind = $lines[$key] ?? [];
+
+            $walkins = (float) ($kind['court_fee'] ?? 0);
+            $openPlay = (float) ($kind['open_play_fee'] ?? 0);
+            $items = (float) ($kind['item'] ?? 0);
+            $reschedule = (float) ($kind['reschedule_fee'] ?? 0);
+            $paidOnline = (float) ($online[$key] ?? 0);
 
             return [
                 'date' => $day,
                 'label' => $day->format('j M'),
-                'total' => round(($counter[$key] ?? 0) + ($online[$key] ?? 0), 2),
+                'full' => $day->format('D, j M'),
+                'online' => round($paidOnline, 2),
+                'walkins' => round($walkins, 2),
+                'openPlay' => round($openPlay, 2),
+                'items' => round($items, 2),
+                'reschedule' => round($reschedule, 2),
+                'total' => round($walkins + $openPlay + $items + $reschedule + $paidOnline, 2),
             ];
         });
 
