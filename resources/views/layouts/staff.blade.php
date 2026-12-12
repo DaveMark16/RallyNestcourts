@@ -69,9 +69,14 @@
             </div>
 
             @foreach ($nav as $item)
+                @php
+                    // Open play stays marked while a session page is open.
+                    $isOn = request()->routeIs($item['route'])
+                        || ($item['route'] === 'open-play.index' && request()->routeIs('open-play.*'));
+                @endphp
                 <a href="{{ route($item['route']) }}"
-                   class="rn-nav {{ request()->routeIs($item['route']) ? 'on' : '' }}"
-                   @if (request()->routeIs($item['route'])) aria-current="page" @endif>
+                   class="rn-nav {{ $isOn ? 'on' : '' }}"
+                   @if ($isOn) aria-current="page" @endif>
                     <span>{{ $item['label'] }}</span>
                     @if (! empty($item['badge']))
                         <span class="rn-nav-count">{{ $item['badge'] }}</span>

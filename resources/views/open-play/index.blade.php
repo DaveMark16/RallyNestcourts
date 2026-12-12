@@ -100,12 +100,20 @@
                             <td><span class="rn-badge">{{ $status }}</span></td>
                             <td>
                                 @if ($session->status === 'open')
-                                    <form method="POST" action="{{ route('open-play.close', $session) }}"
-                                          onsubmit="return confirm('Cancel this session?')">
-                                        @csrf
-                                        <input type="hidden" name="status" value="cancelled">
-                                        <button type="submit" class="rn-btn sm">Cancel</button>
-                                    </form>
+                                    <div class="rn-head-actions">
+                                        <form method="POST" action="{{ route('open-play.close', $session) }}">
+                                            @csrf
+                                            <input type="hidden" name="status" value="closed">
+                                            <button type="submit" class="rn-btn sm">Close</button>
+                                        </form>
+
+                                        <form method="POST" action="{{ route('open-play.close', $session) }}"
+                                              onsubmit="return confirm('Cancel this session?')">
+                                            @csrf
+                                            <input type="hidden" name="status" value="cancelled">
+                                            <button type="submit" class="rn-btn sm">Cancel</button>
+                                        </form>
+                                    </div>
                                 @endif
                             </td>
                         </tr>

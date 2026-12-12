@@ -10,8 +10,18 @@
                 ₱{{ $feeLabel }} per player
             </p>
         </div>
+        @php
+            $startsAt = $session->session_date->copy()->setTime($session->start_hour, 0);
+            $endsAt = $startsAt->copy()->addHours($session->hours);
+            $stateLabel = $session->status !== 'open'
+                ? ucfirst($session->status)
+                : (now()->lt($startsAt)
+                    ? 'Starts '.hour_label($session->start_hour)
+                    : (now()->lt($endsAt) ? 'Live now' : 'Ended'));
+        @endphp
+
         <div class="rn-head-actions">
-            <a class="rn-btn" href="{{ route('open-play.index') }}">All sessions</a>
+            <span class="rn-badge {{ $session->status === 'open' ? 'green' : '' }}">{{ $stateLabel }}</span>
         </div>
     </div>
 
@@ -136,11 +146,6 @@
                 </form>
 
                 <p class="rn-note">Walk-ins join the end of the line once the fee is paid in POS.</p>
-
-                <form method="POST" action="{{ route('open-play.close', $session) }}">
-                    @csrf
-                    <button type="submit" class="rn-btn sm">Close session</button>
-                </form>
             @else
                 <p class="rn-note">This session is closed.</p>
             @endif
