@@ -39,7 +39,6 @@
 
     <div class="rn-split">
         <div class="rn-card">
-            <div class="rn-table-scroll">
                 <table class="rn-table">
                     <thead>
                         <tr>
@@ -96,7 +95,6 @@
                         @endforelse
                     </tbody>
                 </table>
-            </div>
         </div>
 
         <aside class="rn-side-panel">
