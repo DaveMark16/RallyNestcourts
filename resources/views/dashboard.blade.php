@@ -115,8 +115,14 @@
                             <span class="rn-tl-name"><x-court-mark />{{ $row['court']->name }}</span>
                             <div class="rn-tl-cells">
                                 @foreach ($row['cells'] as $cell)
-                                    <span class="rn-tl-cell {{ $cell['state'] }}"
-                                          title="{{ hour_label($cell['hour']) }} · {{ $cell['text'] }}"></span>
+                                    <span class="rn-tl-cell {{ $cell['state'] }}">
+                                        @if (in_array($cell['state'], ['booked', 'openplay', 'blocked'], true))
+                                            <span class="rn-tl-tip">
+                                                <span class="rn-tl-tip-when">{{ $row['court']->name }} · {{ hour_label($cell['hour']) }} to {{ hour_label($cell['hour'] + 1) }}</span>
+                                                <strong>{{ $cell['text'] }}</strong>
+                                            </span>
+                                        @endif
+                                    </span>
                                 @endforeach
                                 @if ($nowLeft !== null)
                                     <i class="rn-tl-now" style="left: {{ $nowLeft }}%"></i>

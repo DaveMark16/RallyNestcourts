@@ -1248,11 +1248,59 @@ a.rn-slot.free:hover {
     gap: 4px;
 }
 .rn-tl-cell {
+    position: relative;
     flex: 1;
     min-width: 0;
     height: 28px;
     border-radius: 5px;
     background: #eef1f6;
+}
+.rn-tl-cell:hover {
+    z-index: 5;
+}
+.rn-tl-tip {
+    position: absolute;
+    bottom: calc(100% + 10px);
+    left: 50%;
+    z-index: 6;
+    min-width: 210px;
+    padding: 10px 14px;
+    border: 1px solid var(--rn-line);
+    border-radius: 10px;
+    background: #fff;
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14);
+    white-space: nowrap;
+    text-align: left;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateX(-50%);
+    transition: opacity 0.12s ease;
+}
+.rn-tl-cell:first-child .rn-tl-tip {
+    left: 0;
+    transform: none;
+}
+.rn-tl-cell:last-child .rn-tl-tip {
+    left: auto;
+    right: 0;
+    transform: none;
+}
+.rn-tl-cell:hover .rn-tl-tip {
+    opacity: 1;
+    visibility: visible;
+}
+.rn-tl-tip-when {
+    display: block;
+    font-size: 12px;
+    color: var(--rn-t3);
+}
+.rn-tl-tip strong {
+    display: block;
+    margin-top: 4px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--rn-t1);
 }
 .rn-tl-axis {
     display: flex;
