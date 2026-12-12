@@ -17,20 +17,33 @@ class RescheduleController extends Controller
     /**
      * Customer page: the requests that wait for the owner or the manager.
      */
-    public function index(): View
+    public function index(Request $request): View
     {
+        $tab = in_array($request->query('tab'), ['pending', 'approved', 'declined'], true)
+            ? $request->query('tab')
+            : 'pending';
+
+        $requests = RescheduleRequest::query()
+            ->where('status', $tab)
+            ->with(['booking', 'court'])
+            ->when($tab === 'pending', fn ($query) => $query->orderBy('id'))
+            ->when($tab !== 'pending', fn ($query) => $query->latest('decided_at'))
+            ->limit(50)
+            ->get();
+
+        $selected = $request->filled('request')
+            ? $requests->firstWhere('id', (int) $request->query('request'))
+            : null;
+
         return view('reschedules.index', [
-            'pending' => RescheduleRequest::query()
-                ->pending()
-                ->with(['booking', 'court'])
-                ->orderBy('id')
-                ->get(),
-            'decided' => RescheduleRequest::query()
-                ->whereIn('status', ['approved', 'declined'])
-                ->with(['booking', 'court', 'decidedBy'])
-                ->latest('decided_at')
-                ->limit(20)
-                ->get(),
+            'tab' => $tab,
+            'requests' => $requests,
+            'selected' => $selected,
+            'counts' => [
+                'pending' => RescheduleRequest::query()->pending()->count(),
+                'approved' => RescheduleRequest::query()->where('status', 'approved')->count(),
+                'declined' => RescheduleRequest::query()->where('status', 'declined')->count(),
+            ],
             'fee' => (float) Setting::current()->reschedule_fee,
         ]);
     }

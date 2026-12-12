@@ -1,14 +1,18 @@
-@php
-    $labels = ['pending' => 'Waiting', 'approved' => 'Approved', 'declined' => 'Declined'];
-@endphp
-
 <x-staff-layout :title="__('Reschedule requests')">
     <div class="rn-page-head">
         <div>
             <h1 class="rn-h1">Reschedule requests</h1>
-            <p class="rn-sub">Customers who asked to move their booking. The ₱{{ number_format($fee, 2) }} fee is charged when you approve.</p>
+            <p class="rn-sub">Online requests from customers</p>
         </div>
-        <span class="rn-badge">{{ $pending->count() }} waiting</span>
+
+        <div class="rn-tabs">
+            <a class="{{ $tab === 'pending' ? 'on' : '' }}"
+               href="{{ route('reschedules.index', ['tab' => 'pending']) }}">Pending ({{ $counts['pending'] }})</a>
+            <a class="{{ $tab === 'approved' ? 'on' : '' }}"
+               href="{{ route('reschedules.index', ['tab' => 'approved']) }}">Approved ({{ $counts['approved'] }})</a>
+            <a class="{{ $tab === 'declined' ? 'on' : '' }}"
+               href="{{ route('reschedules.index', ['tab' => 'declined']) }}">Declined ({{ $counts['declined'] }})</a>
+        </div>
     </div>
 
     @if (session('status'))
@@ -21,97 +25,120 @@
     @error('slot')
         <div class="rn-err">{{ $message }}</div>
     @enderror
+    @error('note')
+        <div class="rn-err">{{ $message }}</div>
+    @enderror
 
-    <div class="rn-card">
-        <h3>Waiting for a decision</h3>
-
-        @if ($pending->isEmpty())
-            <p class="rn-note">No request is waiting.</p>
-        @else
+    <div class="rn-split">
+        <div class="rn-card">
             <table class="rn-table">
                 <thead>
                     <tr>
-                        <th>Booking</th>
+                        <th>Requested</th>
                         <th>Customer</th>
-                        <th>Now</th>
-                        <th>Asked for</th>
+                        <th>Current → requested</th>
                         <th>Reason</th>
-                        <th>Sent</th>
                         <th></th>
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach ($pending as $request)
+                    @forelse ($requests as $row)
                         <tr>
+                            <td>{{ $row->created_at->format('D j M, g:i A') }}</td>
                             <td>
-                                {{ $request->booking?->reference }}<br>
-                                <span class="rn-note">{{ $request->court?->name }}</span>
+                                {{ $row->booking?->customer_name ?? '—' }}
+                                <div class="rn-note">{{ $row->booking?->reference }}</div>
                             </td>
                             <td>
-                                {{ $request->booking?->customer_name }}<br>
-                                <span class="rn-note">{{ $request->booking?->customer_mobile }}</span>
+                                {{ $row->booking?->booking_date->format('D j M') }} ·
+                                {{ hour_label($row->booking?->start_hour) }} · {{ $row->court?->name }}
+                                <span class="rn-note">→</span>
+                                {{ $row->requested_date->format('D j M') }} ·
+                                {{ hour_label($row->requested_start_hour) }} · {{ $row->court?->name }}
                             </td>
-                            <td>
-                                {{ $request->booking?->booking_date->format('D, j M') }}<br>
-                                <span class="rn-note">{{ hour_label($request->booking?->start_hour) }} · {{ $request->booking?->hours }} hr</span>
-                            </td>
-                            <td>
-                                {{ $request->requested_date->format('D, j M') }}<br>
-                                <span class="rn-note">{{ hour_label($request->requested_start_hour) }} · {{ $request->requested_hours }} hr</span>
-                            </td>
-                            <td>{{ \App\Models\RescheduleRequest::reasonLabel($request->reason) }}</td>
-                            <td>{{ $request->created_at->format('j M, g:i A') }}</td>
-                            <td>
-                                <form method="POST" action="{{ route('reschedules.approve', $request) }}" class="rn-inline">
-                                    @csrf
-                                    <button type="submit" class="rn-btn primary sm">Approve</button>
-                                </form>
-
-                                <form method="POST" action="{{ route('reschedules.decline', $request) }}" class="rn-inline">
-                                    @csrf
-                                    <input type="text" name="note" placeholder="Note (optional)" maxlength="500">
-                                    <button type="submit" class="rn-btn sm">Decline</button>
-                                </form>
+                            <td>{{ \App\Models\RescheduleRequest::reasonLabel($row->reason) }}</td>
+                            <td class="r">
+                                <a class="rn-btn sm"
+                                   href="{{ route('reschedules.index', ['tab' => $tab, 'request' => $row->id]) }}">Review</a>
                             </td>
                         </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        @endif
-    </div>
-
-    @if ($decided->isNotEmpty())
-        <div class="rn-card">
-            <h3>Decided recently</h3>
-
-            <table class="rn-table">
-                <thead>
-                    <tr>
-                        <th>Booking</th>
-                        <th>Customer</th>
-                        <th>Result</th>
-                        <th>By</th>
-                        <th>Decided</th>
-                        <th>Note</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach ($decided as $request)
+                    @empty
                         <tr>
-                            <td>{{ $request->booking?->reference }}</td>
-                            <td>{{ $request->booking?->customer_name }}</td>
-                            <td>
-                                <span class="rn-badge {{ $request->status === 'approved' ? 'green' : 'warn' }}">
-                                    {{ $labels[$request->status] ?? ucfirst($request->status) }}
+                            <td colspan="5">
+                                <span class="rn-note">
+                                    {{ $tab === 'pending' ? 'No request is waiting.' : 'No request here yet.' }}
                                 </span>
                             </td>
-                            <td>{{ $request->decidedBy?->name ?? '—' }}</td>
-                            <td>{{ $request->decided_at?->format('j M, g:i A') ?? '—' }}</td>
-                            <td class="rn-note">{{ $request->staff_note ?? '—' }}</td>
                         </tr>
-                    @endforeach
+                    @endforelse
                 </tbody>
             </table>
         </div>
-    @endif
+
+        <aside class="rn-side-panel">
+            <h3>Review a request</h3>
+
+            @if (! $selected)
+                <p class="rn-note">Pick a request on the left.</p>
+            @else
+                <div class="rn-review">
+                    <div>
+                        <div class="rn-note">Customer</div>
+                        {{ $selected->booking?->customer_name ?? '—' }}
+                        <div class="rn-note">{{ $selected->booking?->reference }}</div>
+                    </div>
+
+                    <div>
+                        <div class="rn-note">Now</div>
+                        {{ $selected->booking?->booking_date->format('D j M') }} ·
+                        {{ hour_label($selected->booking?->start_hour) }} · {{ $selected->court?->name }}
+                    </div>
+
+                    <div>
+                        <div class="rn-note">Asked for</div>
+                        {{ $selected->requested_date->format('D j M') }} ·
+                        {{ hour_label($selected->requested_start_hour) }} · {{ $selected->court?->name }}
+                    </div>
+
+                    <div>
+                        <div class="rn-note">Reason</div>
+                        {{ \App\Models\RescheduleRequest::reasonLabel($selected->reason) }}
+                        @if ($selected->note)
+                            <div class="rn-note">{{ $selected->note }}</div>
+                        @endif
+                    </div>
+
+                    @if ($tab === 'pending')
+                        <p class="rn-note">Approve charges the ₱{{ number_format($fee, 2) }} fee to the POS cart.</p>
+
+                        <form method="POST" action="{{ route('reschedules.approve', $selected) }}" class="rn-form">
+                            @csrf
+                            <button type="submit" class="rn-btn primary">Approve</button>
+                        </form>
+
+                        <form method="POST" action="{{ route('reschedules.decline', $selected) }}" class="rn-form">
+                            @csrf
+                            <label class="rn-field">Note (optional)
+                                <input type="text" name="note" maxlength="500" value="{{ old('note') }}">
+                            </label>
+                            <button type="submit" class="rn-btn">Decline</button>
+                        </form>
+                    @else
+                        <div>
+                            <div class="rn-note">Decided</div>
+                            {{ $selected->decided_at?->format('D j M, g:i A') ?? '—' }}
+                            by {{ $selected->decidedBy?->name ?? '—' }}
+                        </div>
+
+                        @if ($selected->staff_note)
+                            <div>
+                                <div class="rn-note">Note</div>
+                                {{ $selected->staff_note }}
+                            </div>
+                        @endif
+                    @endif
+                </div>
+            @endif
+        </aside>
+    </div>
 </x-staff-layout>
