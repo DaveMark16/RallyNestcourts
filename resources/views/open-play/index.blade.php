@@ -6,6 +6,26 @@
         </div>
     </div>
 
+    @if (auth()->user()->role === 'onsite_manager')
+        @php
+            $nextSession = $sessions->firstWhere('status', 'open');
+        @endphp
+
+        <div class="rn-card">
+            <h3>No open play session right now</h3>
+            <p class="rn-note">
+                The owner adds the sessions.
+                @if ($nextSession)
+                    This is the next one:
+                    <b>{{ $nextSession->session_date->format('D j M') }},
+                    {{ hour_label($nextSession->start_hour) }} to {{ hour_label($nextSession->start_hour + $nextSession->hours) }}</b>.
+                @else
+                    No session is scheduled yet.
+                @endif
+            </p>
+        </div>
+    @endif
+
     @unless (auth()->user()->role === 'onsite_manager')
     <div class="rn-card">
         <h3>New session</h3>
