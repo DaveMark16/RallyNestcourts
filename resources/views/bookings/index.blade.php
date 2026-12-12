@@ -9,10 +9,10 @@
 
     <form method="GET" action="{{ route('bookings.index') }}" class="rn-filters">
         <label class="rn-field">Date
-            <input type="date" name="date" value="{{ $date?->toDateString() }}">
+            <input type="date" name="date" value="{{ $date?->toDateString() }}" onchange="this.form.submit()">
         </label>
         <label class="rn-field">Status
-            <select name="status">
+            <select name="status" onchange="this.form.submit()">
                 <option value="">All status</option>
                 <option value="paid" @selected($status === 'paid')>Paid</option>
                 <option value="pending" @selected($status === 'pending')>Pending</option>
@@ -20,7 +20,7 @@
             </select>
         </label>
         <label class="rn-field">Source
-            <select name="source">
+            <select name="source" onchange="this.form.submit()">
                 <option value="">All sources</option>
                 <option value="online" @selected($source === 'online')>Online</option>
                 <option value="walkin" @selected($source === 'walkin')>Walk-in</option>
@@ -29,7 +29,6 @@
         <label class="rn-field rn-field-wide">Search
             <input type="search" name="q" value="{{ $query }}" placeholder="Reference, name or mobile">
         </label>
-        <button type="submit" class="rn-btn primary">Show</button>
         <a class="rn-btn" href="{{ route('bookings.index') }}">Reset</a>
     </form>
 
