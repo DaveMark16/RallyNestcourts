@@ -282,7 +282,13 @@ class OpenPlayController extends Controller
                 'started_at' => now(),
             ]);
 
-            $game->players()->attach($queued->pluck('id'));
+            // Split the four players into two pairs, so the court card can
+            // show "A & B vs C & D".
+            $attach = [];
+            foreach ($queued->values() as $index => $player) {
+                $attach[$player->id] = ['team' => $index < 2 ? 1 : 2];
+            }
+            $game->players()->attach($attach);
 
             AuditLog::record('openplay.game_started', $game, [
                 'session_id' => $fresh->id,

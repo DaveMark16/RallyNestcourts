@@ -541,6 +541,17 @@ body.rn-body {
     font-size: 16px;
     font-weight: 500;
 }
+.rn-op-vs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+.rn-op-vs-mark {
+    font-weight: 600;
+    color: var(--rn-t2);
+    text-transform: lowercase;
+}
 .rn-op-card {
     min-height: 380px;
 }

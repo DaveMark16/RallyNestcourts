@@ -53,7 +53,20 @@
                         </div>
 
                         @if ($game)
-                            <p class="rn-note">{{ $game->players->pluck('name')->join(', ') }}</p>
+                            @php
+                                $teamOne = $game->players->filter(fn ($p) => (int) ($p->pivot->team ?? 0) === 1)->values();
+                                $teamTwo = $game->players->filter(fn ($p) => (int) ($p->pivot->team ?? 0) === 2)->values();
+                                if ($teamOne->isEmpty() && $teamTwo->isEmpty()) {
+                                    $all = $game->players->values();
+                                    $teamOne = $all->slice(0, 2)->values();
+                                    $teamTwo = $all->slice(2, 2)->values();
+                                }
+                            @endphp
+                            <p class="rn-note rn-op-vs">
+                                {{ $teamOne->pluck('name')->join(' & ') }}
+                                <span class="rn-op-vs-mark">vs</span>
+                                {{ $teamTwo->pluck('name')->join(' & ') }}
+                            </p>
 
                             <form method="POST" action="{{ route('open-play.games.end', [$session, $game]) }}">
                                 @csrf
