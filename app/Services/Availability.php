@@ -52,7 +52,7 @@ class Availability
     /**
      * The grid of one day: every court and every hour with its state.
      *
-     * @return array{courts: Collection<int, Court>, hours: list<int>, grid: array<int, array<int, array{state: string, booking: ?Booking, block: ?CourtBlock}>>}
+     * @return array{courts: Collection<int, Court>, hours: list<int>, grid: array<int, array<int, array{state: string, booking: ?Booking, block: ?CourtBlock, session: ?OpenPlaySession}>>}
      */
     public function forDate(CarbonInterface $date): array
     {
@@ -66,6 +66,7 @@ class Availability
             ->whereDate('session_date', $day)
             ->where('status', 'open')
             ->with('courts')
+            ->withCount(['players' => fn ($query) => $query->where('status', '!=', 'cancelled')])
             ->get();
 
         $isToday = $day === now()->toDateString();
@@ -78,6 +79,7 @@ class Availability
                 $state = 'free';
                 $booking = null;
                 $block = null;
+                $session = null;
 
                 if ($isToday && $hour < $nowHour) {
                     $state = 'past';
@@ -92,9 +94,10 @@ class Availability
                 }
 
                 if ($state === 'free') {
-                    foreach ($sessions as $session) {
-                        if ($session->courts->contains('id', $court->id) && $hour >= $session->start_hour && $hour < $session->start_hour + $session->hours) {
+                    foreach ($sessions as $candidate) {
+                        if ($candidate->courts->contains('id', $court->id) && $hour >= $candidate->start_hour && $hour < $candidate->start_hour + $candidate->hours) {
                             $state = 'openplay';
+                            $session = $candidate;
                             break;
                         }
                     }
@@ -110,7 +113,7 @@ class Availability
                     }
                 }
 
-                $grid[$court->id][$hour] = ['state' => $state, 'booking' => $booking, 'block' => $block];
+                $grid[$court->id][$hour] = ['state' => $state, 'booking' => $booking, 'block' => $block, 'session' => $session];
             }
         }
 

@@ -6,11 +6,12 @@
     <div class="rn-page-head">
         <div>
             <h1 class="rn-h1">{{ $date->isToday() ? "Today's courts" : $date->format('D, j M Y') }}</h1>
-            <p class="rn-sub">Pick a free slot to record a walk-in. Online and walk-in share one schedule.</p>
+            <p class="rn-sub">{{ $date->format('D, j M Y') }} · auto-refresh every 15 s</p>
         </div>
         <div class="rn-head-actions">
+            <span class="rn-badge green live">Live</span>
             <a class="rn-btn" href="{{ route('walkin-reschedule.index') }}">Walk-in reschedule</a>
-            <span class="rn-badge green live">₱{{ number_format((float) $setting->court_rate) }} per hour</span>
+            <a class="rn-btn primary" href="#courts-grid">+ Walk-in booking</a>
         </div>
     </div>
 
@@ -25,7 +26,8 @@
     </div>
 
     <div class="rn-split">
-        <div class="rn-card">
+        <div class="rn-card rn-grid-card" id="courts-grid">
+            <div class="rn-grid-scroll">
             <table class="rn-grid">
                 <thead>
                     <tr>
@@ -45,17 +47,17 @@
                                     @switch($cell['state'])
                                         @case('free')
                                             <a class="rn-slot free"
-                                               href="{{ route('courts.index', ['date' => $date->toDateString(), 'court' => $court->id, 'hour' => $hour]) }}">Free</a>
+                                               href="{{ route('courts.index', ['date' => $date->toDateString(), 'court' => $court->id, 'hour' => $hour]) }}">Open</a>
                                             @break
                                         @case('booked')
                                             <a class="rn-slot booked"
                                                title="Move this booking"
                                                href="{{ route('courts.index', ['date' => $date->toDateString(), 'booking' => $cell['booking']->id]) }}">
-                                                {{ $cell['booking']->customer_name }} · {{ $cell['booking']->source === 'walkin' ? 'Walk-in' : 'Online' }}
+                                                {{ booking_slot_label($cell['booking']) }}
                                             </a>
                                             @break
                                         @case('openplay')
-                                            <span class="rn-slot openplay">Open play</span>
+                                            <span class="rn-slot openplay">Open play · {{ $cell['session']?->players_count ?? 0 }} in line</span>
                                             @break
                                         @case('blocked')
                                             <span class="rn-slot blocked" title="{{ $cell['block']?->reason ?? 'Blocked' }}">Unavailable</span>
@@ -69,6 +71,7 @@
                     @endforeach
                 </tbody>
             </table>
+            </div>
         </div>
 
         <aside class="rn-side-panel">
@@ -209,9 +212,13 @@
                     <button type="submit" class="rn-btn">Block this slot</button>
                 </form>
             @else
+                <h3>Walk-in booking</h3>
+
                 <p class="rn-note">
-                    Pick a free slot to record a walk-in or to block it. Pick a booked slot to move that booking.
+                    Click an open slot to book a walk-in, or click a booked slot to see its details.
                 </p>
+
+                <a class="rn-btn primary block" href="#courts-grid">+ Walk-in booking</a>
             @endif
 
             @if ($blocks->isNotEmpty())
@@ -235,4 +242,19 @@
             @endif
         </aside>
     </div>
+
+    @push('scripts')
+        @if (! $selected && ! $booking)
+            <script>
+                // Keep the grid current while the desk watches it. Pause when a
+                // panel is open or a field has focus, so no input is lost.
+                setInterval(function () {
+                    var field = document.activeElement;
+                    if (field && ['INPUT', 'SELECT', 'TEXTAREA'].indexOf(field.tagName) !== -1) return;
+                    if (document.visibilityState !== 'visible') return;
+                    window.location.reload();
+                }, 15000);
+            </script>
+        @endif
+    @endpush
 </x-staff-layout>

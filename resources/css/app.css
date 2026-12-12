@@ -492,6 +492,25 @@ body.rn-body {
 .rn-field-row > .rn-field {
     flex: 1 1 150px;
 }
+/* today's courts: the grid scrolls inside its card and the header stays */
+.rn-grid-card {
+    padding: 12px 12px 4px;
+}
+.rn-grid-scroll {
+    max-height: calc(100vh - 340px);
+    min-height: 360px;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+.rn-grid-scroll thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--rn-card);
+}
+.rn-btn.block {
+    width: 100%;
+}
 .rn-grid {
     width: 100%;
     border-collapse: separate;

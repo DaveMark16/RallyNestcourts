@@ -46,6 +46,39 @@ function when_label(?CarbonInterface $at): string
 }
 
 /**
+ * What one booked slot says on the court grid, for example
+ * "M. Reyes · Online · Paid" or "Walk-in · Cash".
+ */
+function booking_slot_label(\App\Models\Booking $booking): string
+{
+    $parts = [];
+
+    if ($booking->customer_name && $booking->customer_name !== 'Walk-in') {
+        $parts[] = $booking->customer_name;
+    }
+
+    $parts[] = $booking->source === 'walkin' ? 'Walk-in' : 'Online';
+
+    if ($booking->source === 'walkin') {
+        $method = match ($booking->payment_method) {
+            'cash' => 'Cash',
+            'ewallet' => 'E-wallet',
+            default => null,
+        };
+
+        if ($method) {
+            $parts[] = $method;
+        } elseif ($booking->status === 'pending') {
+            $parts[] = 'To pay';
+        }
+    } else {
+        $parts[] = $booking->status === 'paid' ? 'Paid' : ucfirst($booking->status);
+    }
+
+    return implode(' · ', $parts);
+}
+
+/**
  * A date and an hour in one label, for example "Mon, 9 Dec · 5:00 PM".
  */
 function slot_label(CarbonInterface $date, int $hour): string
