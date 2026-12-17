@@ -348,9 +348,7 @@ class CustomerBookingController extends Controller
     {
         return view('customer.find', [
             'booking' => null,
-            'bookings' => null,
             'searched' => false,
-            'byMobile' => false,
             'setting' => Setting::current(),
             'reference' => session('last_booking.reference'),
             'mobile' => session('last_booking.mobile'),
@@ -360,52 +358,29 @@ class CustomerBookingController extends Controller
     public function find(Request $request): View
     {
         $data = $request->validate([
-            'reference' => ['nullable', 'string', 'max:20'],
+            'reference' => ['required', 'string', 'max:20'],
             'mobile' => ['required', 'string', 'max:20'],
         ]);
 
-        $reference = trim((string) ($data['reference'] ?? ''));
+        $reference = trim($data['reference']);
         $mobile = $data['mobile'];
 
-        // With a reference, match that one booking for this mobile number.
-        if ($reference !== '') {
-            $booking = Booking::query()
-                ->with('court')
-                ->whereRaw('upper(reference) = ?', [strtoupper($reference)])
-                ->where('customer_mobile', $mobile)
-                ->first();
+        // Reference and mobile together: a mobile number alone would list a stranger's bookings.
+        $booking = Booking::query()
+            ->with('court')
+            ->whereRaw('upper(reference) = ?', [strtoupper($reference)])
+            ->where('customer_mobile', $mobile)
+            ->first();
 
-            if ($booking) {
-                self::rememberOwnBooking($booking);
-            }
-
-            return view('customer.find', [
-                'booking' => $booking,
-                'bookings' => null,
-                'searched' => true,
-                'byMobile' => false,
-                'setting' => Setting::current(),
-                'reference' => $reference,
-                'mobile' => $mobile,
-            ]);
+        if ($booking) {
+            self::rememberOwnBooking($booking);
         }
 
-        // Without a reference, show every booking for this mobile number.
-        $bookings = Booking::query()
-            ->with('court')
-            ->where('customer_mobile', $mobile)
-            ->orderByDesc('booking_date')
-            ->orderByDesc('start_hour')
-            ->limit(20)
-            ->get();
-
         return view('customer.find', [
-            'booking' => null,
-            'bookings' => $bookings,
+            'booking' => $booking,
             'searched' => true,
-            'byMobile' => true,
             'setting' => Setting::current(),
-            'reference' => '',
+            'reference' => $reference,
             'mobile' => $mobile,
         ]);
     }
