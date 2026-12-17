@@ -16,7 +16,7 @@
         ['label' => 'Rain reschedule', 'route' => 'rain.index', 'roles' => ['owner', 'manager']],
         ['label' => 'Reschedule requests', 'route' => 'reschedules.index', 'roles' => ['owner', 'manager'], 'badge' => $pendingReschedules],
         ['label' => "Today's courts", 'route' => 'courts.index', 'roles' => ['manager', 'onsite_manager']],
-        ['label' => 'POS', 'route' => 'pos.index', 'roles' => ['manager', 'onsite_manager']],
+        ['label' => 'POS', 'route' => 'pos.index', 'roles' => ['manager', 'onsite_manager'], 'badge' => count(session('pos_cart', []))],
         ['label' => 'Reports', 'route' => 'reports.index', 'roles' => ['owner', 'manager']],
         ['label' => 'Inventory', 'route' => 'inventory.index', 'roles' => ['owner', 'manager', 'onsite_manager']],
         ['label' => 'Walk-in reschedule', 'route' => 'walkin-reschedule.index', 'roles' => ['onsite_manager']],

@@ -2,11 +2,11 @@
     $endHour = $startHour + $hours;
 @endphp
 
-<x-customer-layout :title="__('Your details')" :back="route('booking.slots', ['date' => $date->toDateString(), 'court' => $court->id, 'hour' => $startHour])">
+<x-customer-layout :title="__('Your details')" :back="route('booking.slots', ['date' => $date->toDateString(), 'court' => $court->id, 'hour' => $startHour, 'hours' => $hours])">
     <div class="rn-steps">
-        <span class="done">1 Choose a slot</span>
-        <span class="on">2 Your details</span>
-        <span>3 Booked</span>
+        <span class="done">1 Slot</span>
+        <span class="on">2 Details</span>
+        <span>3 Pay</span>
     </div>
 
     @error('slot')
@@ -43,7 +43,7 @@
             </div>
             <div class="rn-kv">
                 <span>Court</span>
-                <span>{{ $court->name }}</span>
+                <span><x-court-mark />{{ $court->name }}</span>
             </div>
             <div class="rn-kv">
                 <span>Time</span>
@@ -51,7 +51,7 @@
             </div>
             <div class="rn-kv">
                 <span>Rate</span>
-                <span>{{ $hours }} {{ $hours === 1 ? 'hour' : 'hours' }} × ₱{{ number_format((float) $setting->court_rate) }}</span>
+                <span>{{ $hours }} hr × ₱{{ number_format((float) $setting->court_rate) }}</span>
             </div>
             <div class="rn-kv">
                 <span>Total</span>
@@ -61,15 +61,14 @@
 
         <label class="rn-check">
             <input type="checkbox" name="agree" value="1" @checked(old('agree'))>
-            <span>I agree to the <a href="{{ route('policy') }}" target="_blank">booking and rain policy</a>.</span>
+            <span>I agree to the <a href="{{ route('policy') }}" target="_blank">booking and rain policy</a></span>
         </label>
         @error('agree') <div class="rn-err">{{ $message }}</div> @enderror
 
-        <button type="submit" class="rn-btn primary full">Confirm booking</button>
+        <button type="submit" class="rn-btn primary full">Pay</button>
 
         <p class="rn-note">
-            Online payment is not connected yet, so your booking is confirmed right away.
-            Show the reference at the counter when you arrive.
+            You will choose GCash or bank transfer on the next page. Your slot is confirmed once the payment goes through.
         </p>
     </form>
 </x-customer-layout>

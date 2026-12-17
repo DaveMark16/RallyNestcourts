@@ -620,8 +620,8 @@ body.rn-body {
 .rn-grid {
     width: 100%;
     border-collapse: separate;
-    border-spacing: 0 4px;
-    font-size: 13px;
+    border-spacing: 0 6px;
+    font-size: 14px;
 }
 .rn-grid th {
     font-size: 12px;
@@ -630,11 +630,19 @@ body.rn-body {
     text-align: left;
     padding: 4px 8px;
 }
+/* today's courts: one even column per court, so the bars are the same size */
+.rn-grid.equal {
+    table-layout: fixed;
+}
+.rn-grid.equal thead th:first-child {
+    width: 80px;
+}
 .rn-grid tbody th {
     font-weight: 400;
     color: var(--rn-t3);
     white-space: nowrap;
     width: 80px;
+    font-size: 13px;
 }
 .rn-grid td {
     padding: 0 4px;
@@ -642,7 +650,7 @@ body.rn-body {
 .rn-slot {
     display: block;
     width: 100%;
-    padding: 8px 12px;
+    padding: 9px 12px;
     border-radius: 8px;
     border: 1px solid var(--rn-line);
     background: var(--rn-card);
@@ -651,7 +659,7 @@ body.rn-body {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    font-size: 13px;
+    font-size: 14px;
     transition: border-color 0.15s var(--rn-ease), color 0.15s var(--rn-ease);
 }
 a.rn-slot.free:hover {
@@ -664,9 +672,9 @@ a.rn-slot.free:hover {
     color: var(--rn-t2);
 }
 .rn-slot.openplay {
-    background: var(--rn-green-soft);
-    border-color: var(--rn-green-soft);
-    color: #3f5f0c;
+    background: #e8ecf5;
+    border-color: #e8ecf5;
+    color: var(--rn-t2);
 }
 .rn-slot.blocked {
     background: var(--rn-warn-bg);
@@ -684,10 +692,41 @@ a.rn-slot.free:hover {
     color: #fff;
 }
 .rn-slot.selected {
-    background: var(--rn-green-soft);
-    border-color: #9fc25c;
-    color: #3f5f0c;
+    background: var(--rn-green-d);
+    border-color: var(--rn-green-d);
+    color: #fff;
     font-weight: 500;
+}
+/* walk-in panel: hours stepper, as in the prototype */
+.rn-stepper {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.rn-step {
+    width: 32px;
+    height: 32px;
+    flex: none;
+    border-radius: 8px;
+    border: 1px solid var(--rn-line2);
+    background: var(--rn-card);
+    color: var(--rn-t1);
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+}
+.rn-step:hover {
+    background: var(--rn-bg);
+}
+.rn-stepper input {
+    width: 56px;
+    padding: 7px 0;
+    border: 1px solid var(--rn-line2);
+    border-radius: 8px;
+    background: var(--rn-card);
+    color: var(--rn-t1);
+    font-size: 14px;
+    text-align: center;
 }
 
 /* tables */
@@ -971,6 +1010,46 @@ a.rn-slot.free:hover {
     display: flex;
     flex-direction: column;
     gap: 16px;
+}
+.rn-month {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 500;
+}
+.rn-pick {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    margin: 8px -16px -32px;
+    padding: 12px 16px 20px;
+    background: var(--rn-card);
+    border-top: 1px solid var(--rn-line);
+    box-shadow: 0 -10px 24px rgba(5, 21, 55, 0.08);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.rn-pick .rn-kv:first-of-type {
+    padding-top: 9px;
+    border-top: 1px solid var(--rn-line);
+}
+.rn-btn[disabled] {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+.rn-spin {
+    width: 44px;
+    height: 44px;
+    margin: 32px auto 8px;
+    border-radius: 50%;
+    border: 3px solid var(--rn-raised);
+    border-top-color: var(--rn-green-d);
+    animation: rn-spin 0.9s linear infinite;
+}
+@keyframes rn-spin {
+    to {
+        transform: rotate(360deg);
+    }
 }
 .rn-home-logo {
     width: 200px;
@@ -1634,4 +1713,390 @@ a.rn-slot.free:hover {
     .rn-dash > .rn-side-panel {
         width: 100%;
     }
+}
+
+/* POS: fee and item cards on the left, the running sale on the right */
+.rn-pos {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+.rn-pos-filters {
+    display: flex;
+    align-items: flex-end;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+.rn-pos-search {
+    flex: 1 1 260px;
+}
+.rn-tabs button {
+    border: 0;
+    padding: 6px 12px;
+    border-radius: 6px;
+    font: inherit;
+    font-size: 13px;
+    color: var(--rn-t2);
+    background: transparent;
+    cursor: pointer;
+}
+.rn-tabs button.on {
+    background: var(--rn-card);
+    color: var(--rn-t1);
+    font-weight: 500;
+}
+.rn-pos-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 12px;
+}
+.rn-pos-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 112px;
+    padding: 14px;
+    border: 1px solid var(--rn-line);
+    border-radius: 12px;
+    background: var(--rn-card);
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+}
+.rn-pos-card:hover {
+    border-color: var(--rn-line2);
+}
+.rn-pos-card[hidden] {
+    display: none;
+}
+.rn-pos-kind {
+    font-size: 12px;
+    color: var(--rn-t3);
+}
+.rn-pos-name {
+    font-size: 14px;
+    font-weight: 600;
+}
+.rn-pos-foot {
+    margin-top: auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.rn-pos-price {
+    font-size: 16px;
+    font-weight: 600;
+}
+.rn-pos-meta {
+    font-size: 12px;
+    color: var(--rn-t3);
+    text-align: right;
+}
+.rn-pos-meta.low {
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: var(--rn-warn-bg);
+    color: var(--rn-warn);
+}
+.rn-pos-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.rn-pos-head h3 {
+    margin: 0;
+}
+.rn-linkbtn {
+    border: 0;
+    padding: 0;
+    background: transparent;
+    font: inherit;
+    font-size: 13px;
+    color: var(--rn-t3);
+    cursor: pointer;
+}
+.rn-linkbtn:hover {
+    color: var(--rn-t1);
+}
+.rn-sale-line {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 10px 0;
+}
+.rn-sale-body {
+    min-width: 0;
+}
+.rn-sale-desc {
+    font-size: 14px;
+}
+.rn-sale-sub {
+    font-size: 12px;
+    color: var(--rn-t3);
+}
+.rn-sale-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+}
+.rn-sale-x {
+    width: 24px;
+    height: 24px;
+    border: 1px solid var(--rn-line);
+    border-radius: 6px;
+    background: var(--rn-card);
+    color: var(--rn-t2);
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+}
+.rn-sale-x:hover {
+    border-color: var(--rn-line2);
+    color: var(--rn-t1);
+}
+.rn-sale-rule {
+    border-top: 1px solid var(--rn-line);
+    margin: 4px 0 12px;
+}
+.rn-kv.total b {
+    font-size: 16px;
+}
+.rn-seg {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 8px;
+    background: var(--rn-raised);
+}
+.rn-seg label {
+    flex: 1;
+    position: relative;
+}
+.rn-seg input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+.rn-seg span {
+    display: block;
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 13px;
+    text-align: center;
+    color: var(--rn-t2);
+    cursor: pointer;
+}
+.rn-seg input:checked + span {
+    background: var(--rn-card);
+    color: var(--rn-t1);
+    font-weight: 500;
+}
+
+/* receipt card after a sale */
+.rn-receipt {
+    width: min(620px, 100%);
+    gap: 12px;
+}
+.rn-receipt-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+.rn-receipt-x {
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--rn-line);
+    border-radius: 8px;
+    color: var(--rn-t2);
+    font-size: 16px;
+    line-height: 1;
+    text-decoration: none;
+}
+.rn-receipt-x:hover {
+    color: var(--rn-t1);
+    border-color: var(--rn-line2);
+}
+.rn-receipt-brand {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 4px 0 12px;
+    border-bottom: 1px solid var(--rn-line);
+}
+.rn-receipt-brand img {
+    width: 56px;
+    height: auto;
+}
+.rn-receipt-brand b {
+    display: block;
+    font-size: 15px;
+    font-weight: 600;
+}
+.rn-receipt-brand span {
+    font-size: 13px;
+    color: var(--rn-t2);
+}
+.rn-receipt-meta {
+    font-size: 13px;
+    color: var(--rn-t3);
+}
+.rn-receipt-lines {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 4px 0 8px;
+}
+.rn-receipt-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    font-size: 14px;
+}
+.rn-receipt-row span:last-child {
+    flex: none;
+    font-weight: 500;
+}
+.rn-receipt-rule {
+    border-top: 1px solid var(--rn-line);
+    margin: 2px 0 6px;
+}
+.rn-receipt-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding-top: 8px;
+}
+/* Print shows the receipt only: the sale lines, the total and the change. */
+@media print {
+    body.rn-body {
+        background: #fff;
+    }
+    .rn-top,
+    .rn-side,
+    .rn-main > *:not(.rn-overlay) {
+        display: none !important;
+    }
+    .rn-main {
+        padding: 0;
+        max-width: none;
+    }
+    .rn-overlay {
+        position: static;
+        background: transparent;
+        padding: 0;
+    }
+    .rn-receipt-x,
+    .rn-receipt-actions {
+        display: none;
+    }
+    .rn-dialog.rn-receipt {
+        box-shadow: none;
+        max-height: none;
+        width: 100%;
+        max-width: 560px;
+        margin: 0 auto;
+        padding: 0;
+    }
+}
+
+/* item quantity stepper in the current sale */
+.rn-qty {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+}
+.rn-qty span {
+    min-width: 16px;
+    text-align: center;
+    font-size: 13px;
+}
+.rn-qty-btn {
+    width: 24px;
+    height: 24px;
+    border: 1px solid var(--rn-line);
+    border-radius: 6px;
+    background: var(--rn-card);
+    color: var(--rn-t1);
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+}
+.rn-qty-btn:hover:not(:disabled) {
+    border-color: var(--rn-line2);
+}
+.rn-qty-btn:disabled {
+    color: var(--rn-t3);
+    cursor: default;
+}
+.rn-field[hidden] {
+    display: none;
+}
+
+/* an item card that shows a product photo */
+.rn-pos-card.media {
+    flex-direction: row;
+    gap: 12px;
+}
+.rn-pos-thumb {
+    flex: none;
+    align-self: stretch;
+    width: 58px;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #fff;
+}
+.rn-pos-thumb img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+}
+.rn-pos-main {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex: 1;
+    min-width: 0;
+}
+
+/* walk-in reschedule: find, pick and confirm in three cards across the page */
+.rn-steps3 {
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr) minmax(0, 0.72fr);
+    gap: 16px;
+    align-items: start;
+}
+.rn-steps3 > .rn-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.rn-steps3 .rn-dates {
+    margin-bottom: 4px;
+}
+
+@media (max-width: 860px) {
+    .rn-steps3 {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* a wide product photo shows whole instead of being cropped */
+.rn-pos-thumb.fit img {
+    object-fit: contain;
 }

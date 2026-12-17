@@ -249,6 +249,12 @@ class RescheduleController extends Controller
 
         return view('reschedules.walk-in', [
             'reference' => $reference,
+            'sample' => Booking::query()
+                ->where('status', 'paid')
+                ->whereDate('booking_date', '>=', today())
+                ->orderBy('booking_date')
+                ->orderBy('start_hour')
+                ->value('reference'),
             'booking' => $booking,
             'lookupError' => $lookupError,
             'date' => $date,

@@ -2,6 +2,7 @@
 
 use App\Models\Booking;
 use App\Models\Court;
+use App\Models\Payment;
 use App\Models\Setting;
 
 beforeEach(function () {
@@ -14,7 +15,7 @@ beforeEach(function () {
     ]);
 });
 
-it('lets a guest book a free slot online', function () {
+it('holds an online slot, then marks it paid after PayMongo confirms', function () {
     $this->post(route('booking.store'), [
         'court_id' => $this->court->id,
         'date' => today()->toDateString(),
@@ -24,15 +25,28 @@ it('lets a guest book a free slot online', function () {
         'mobile' => '09171234567',
         'email' => 'maria@email.com',
         'agree' => '1',
-    ])->assertRedirect();
+    ])->assertRedirect(route('booking.pay', Booking::query()->first()->reference));
 
     $booking = Booking::query()->first();
 
     expect($booking)->not->toBeNull()
         ->and($booking->source)->toBe('online')
-        ->and($booking->status)->toBe('paid')
+        ->and($booking->status)->toBe('pending')
+        ->and($booking->hold_expires_at)->not->toBeNull()
         ->and((float) $booking->amount)->toBe(600.0)
         ->and($booking->reference)->toStartWith('RN-');
+
+    $this->post(route('booking.pay.confirm', $booking->reference))
+        ->assertRedirect(route('booking.confirmed', $booking->reference));
+
+    $booking->refresh();
+
+    expect($booking->status)->toBe('paid')
+        ->and($booking->payment_method)->toBe('gcash')
+        ->and($booking->paid_at)->not->toBeNull()
+        ->and(Payment::query()->count())->toBe(1)
+        ->and(Payment::query()->first()->provider)->toBe('paymongo')
+        ->and(Payment::query()->first()->status)->toBe('paid');
 });
 
 it('refuses an online booking on a slot that is already taken', function () {
@@ -59,6 +73,49 @@ it('refuses an online booking on a slot that is already taken', function () {
     ])->assertSessionHasErrors('slot');
 
     expect(Booking::query()->count())->toBe(1);
+});
+
+it('keeps the reference ready on the find page after a booking', function () {
+    $booking = Booking::create([
+        'reference' => 'RN-3001',
+        'customer_name' => 'Maria Santos',
+        'customer_mobile' => '09171234567',
+        'court_id' => $this->court->id,
+        'booking_date' => today(),
+        'start_hour' => 18,
+        'hours' => 1,
+        'source' => 'online',
+        'status' => 'paid',
+        'amount' => 300,
+    ]);
+
+    $this->get(route('booking.confirmed', $booking->reference))->assertOk();
+
+    $this->get(route('booking.find'))
+        ->assertOk()
+        ->assertSee('value="RN-3001"', false)
+        ->assertSee('value="09171234567"', false);
+});
+
+it('finds bookings by mobile number only', function () {
+    Booking::create([
+        'reference' => 'RN-4001',
+        'customer_name' => 'Maria Santos',
+        'customer_mobile' => '09171234567',
+        'court_id' => $this->court->id,
+        'booking_date' => today(),
+        'start_hour' => 18,
+        'hours' => 1,
+        'source' => 'online',
+        'status' => 'paid',
+        'amount' => 300,
+    ]);
+
+    $this->post(route('booking.find.result'), [
+        'mobile' => '09171234567',
+    ])
+        ->assertOk()
+        ->assertSee('RN-4001');
 });
 
 it('finds a booking with the reference and the mobile number', function () {

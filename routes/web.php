@@ -24,12 +24,17 @@ Route::get('/', [CustomerBookingController::class, 'home'])->name('home');
 Route::get('/book', [CustomerBookingController::class, 'slots'])->name('booking.slots');
 Route::get('/book/details', [CustomerBookingController::class, 'details'])->name('booking.details');
 Route::post('/book', [CustomerBookingController::class, 'store'])->name('booking.store');
+Route::get('/book/pay/{booking:reference}', [CustomerBookingController::class, 'pay'])->name('booking.pay');
+Route::post('/book/pay/{booking:reference}', [CustomerBookingController::class, 'payConfirm'])->name('booking.pay.confirm');
+    Route::post('/book/pay/{booking:reference}/bank', [CustomerBookingController::class, 'payBank'])->name('booking.pay.bank');
+    Route::post('/book/pay/{booking:reference}/gcash', [CustomerBookingController::class, 'payGcash'])->name('booking.pay.gcash');
 Route::post('/book/reschedule', [RescheduleController::class, 'request'])->name('booking.reschedule');
 Route::get('/book/reschedule/sent/{booking:reference}', [RescheduleController::class, 'sent'])->name('booking.reschedule.sent');
 Route::get('/book/confirmed/{booking:reference}', [CustomerBookingController::class, 'confirmed'])->name('booking.confirmed');
 Route::get('/find', [CustomerBookingController::class, 'findForm'])->name('booking.find');
 Route::post('/find', [CustomerBookingController::class, 'find'])->name('booking.find.result')->middleware('throttle:20,1');
 Route::get('/policy', [CustomerBookingController::class, 'policy'])->name('policy');
+Route::get('/join-open-play', [CustomerBookingController::class, 'openPlay'])->name('join-open-play');
 
 Route::middleware('auth')->group(function () {
     Route::middleware('role:owner,manager')->group(function () {
@@ -47,6 +52,8 @@ Route::middleware('auth')->group(function () {
 
         Route::get('/pos', [PosController::class, 'index'])->name('pos.index');
         Route::post('/pos/items', [PosController::class, 'addItem'])->name('pos.items.add');
+        Route::delete('/pos/lines', [PosController::class, 'clear'])->name('pos.lines.clear');
+        Route::patch('/pos/lines/{index}', [PosController::class, 'updateQuantity'])->name('pos.lines.quantity');
         Route::delete('/pos/lines/{index}', [PosController::class, 'removeLine'])->name('pos.lines.remove');
         Route::post('/pos/checkout', [PosController::class, 'checkout'])->name('pos.checkout');
 

@@ -94,7 +94,12 @@ return [
     'charset'  => 'utf8',
     'prefix'   => '',
     'schema'   => 'public',
-    'sslmode'  => 'prefer',
+    'sslmode'  => env('DB_SSLMODE', 'prefer'),
+    // Keep the connection open between requests. The database is remote,
+    // so a new login on every request costs about one second.
+    'options'  => env('DB_PERSISTENT', false)
+        ? [PDO::ATTR_PERSISTENT => true]
+        : [],
 ],
 
         'sqlsrv' => [

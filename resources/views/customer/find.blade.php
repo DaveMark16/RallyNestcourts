@@ -3,13 +3,13 @@
 @endphp
 
 <x-customer-layout :title="__('Find my booking')" :back="route('home')">
-    <p class="rn-lead">Enter the reference from your confirmation and the mobile number you booked with.</p>
+    <p class="rn-lead">Enter the reference from your confirmation and the mobile number you booked with. You can also leave the reference empty and search by mobile number only.</p>
 
     <form method="POST" action="{{ route('booking.find.result') }}" class="rn-form">
         @csrf
 
-        <label class="rn-field">Reference
-            <input type="text" name="reference" value="{{ old('reference', $reference ?? '') }}" maxlength="20" placeholder="RN-0001" required>
+        <label class="rn-field">Reference (optional)
+            <input type="text" name="reference" value="{{ old('reference', $reference ?? '') }}" maxlength="20" placeholder="RN-0001">
         </label>
         @error('reference') <div class="rn-err">{{ $message }}</div> @enderror
 
@@ -22,7 +22,7 @@
     </form>
 
     @if ($searched)
-        @if ($booking)
+        @if (! $byMobile && $booking)
             <div class="rn-card">
                 <div class="rn-kv">
                     <span class="rn-ref">{{ $booking->reference }}</span>
@@ -102,8 +102,39 @@
                     </form>
                 </div>
             @endif
-        @else
+        @elseif (! $byMobile)
             <div class="rn-err">No booking matches that reference and mobile number.</div>
+        @endif
+
+        @if ($byMobile)
+            @if ($bookings->isEmpty())
+                <div class="rn-err">No bookings found for that mobile number.</div>
+            @else
+                @foreach ($bookings as $b)
+                    <div class="rn-card">
+                        <div class="rn-kv">
+                            <span class="rn-ref">{{ $b->reference }}</span>
+                            <span class="rn-badge green">{{ $labels[$b->status] ?? ucfirst($b->status) }}</span>
+                        </div>
+                        <div class="rn-kv">
+                            <span>Date</span>
+                            <span>{{ $b->booking_date->format('D, j M Y') }}</span>
+                        </div>
+                        <div class="rn-kv">
+                            <span>Court</span>
+                            <span>{{ $b->court?->name }}</span>
+                        </div>
+                        <div class="rn-kv">
+                            <span>Time</span>
+                            <span>{{ hour_label($b->start_hour) }} to {{ hour_label($b->start_hour + $b->hours) }}</span>
+                        </div>
+                        <div class="rn-kv">
+                            <span>Total</span>
+                            <span>₱{{ number_format((float) $b->amount, 2) }}</span>
+                        </div>
+                    </div>
+                @endforeach
+            @endif
         @endif
     @endif
 </x-customer-layout>

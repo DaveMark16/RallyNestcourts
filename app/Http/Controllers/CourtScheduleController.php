@@ -35,8 +35,22 @@ class CourtScheduleController extends Controller
             $booking = Booking::query()->with('court')->find((int) $request->input('booking'));
         }
 
+        // The "+ Walk-in booking" buttons open the panel on the first free
+        // slot of the day, so the button always leads to a working form.
+        $walkIn = null;
+
+        foreach ($data['hours'] as $hour) {
+            foreach ($data['courts'] as $court) {
+                if (($data['grid'][$court->id][$hour]['state'] ?? null) === 'free') {
+                    $walkIn = ['court_id' => $court->id, 'hour' => $hour];
+                    break 2;
+                }
+            }
+        }
+
         return view('courts.index', [
             'date' => $date,
+            'walkIn' => $walkIn,
             'courts' => $data['courts'],
             'hours' => $data['hours'],
             'grid' => $data['grid'],

@@ -8,6 +8,7 @@ use App\Models\Item;
 use App\Models\OpenPlayPlayer;
 use App\Models\Sale;
 use App\Models\SaleLine;
+use App\Models\Setting;
 use App\Models\StockMovement;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,9 +22,10 @@ class PosController extends Controller
      * The cart lives in the session. Prices are always read again from the
      * database, so a changed price or stock is never trusted from the browser.
      */
-    public function index(): View
+    public function index(Request $request): View
     {
         $lines = $this->priceLines();
+        $showSales = $request->boolean('sales');
 
         return view('pos.index', [
             'items' => Item::query()
@@ -34,7 +36,35 @@ class PosController extends Controller
                 ->get(),
             'lines' => $lines,
             'total' => round(array_sum(array_column($lines, 'line_total')), 2),
+            'setting' => Setting::current(),
+            'showSales' => $showSales,
+            'todaySales' => $showSales
+                ? Sale::query()->whereDate('sold_at', today())->orderByDesc('sold_at')->get()
+                : collect(),
+            // The receipt card opens once, right after a sale.
+            'receipt' => session('receipt')
+                ? Sale::query()->with('lines')->find(session('receipt'))
+                : null,
         ]);
+    }
+
+    /**
+     * Empty the sale. A held walk-in goes back to free.
+     */
+    public function clear(): RedirectResponse
+    {
+        foreach (session('pos_cart', []) as $line) {
+            if (($line['kind'] ?? null) === 'court_fee') {
+                Booking::query()
+                    ->whereKey($line['booking_id'])
+                    ->where('status', 'pending')
+                    ->update(['status' => 'cancelled']);
+            }
+        }
+
+        session()->forget('pos_cart');
+
+        return back();
     }
 
     public function addItem(Request $request): RedirectResponse
@@ -45,6 +75,37 @@ class PosController extends Controller
 
         $cart = session('pos_cart', []);
         $cart[] = ['kind' => 'item', 'item_id' => (int) $data['item_id'], 'quantity' => 1];
+        session(['pos_cart' => $cart]);
+
+        return back();
+    }
+
+    /**
+     * Change how many of one item the customer buys.
+     */
+    public function updateQuantity(Request $request, int $index): RedirectResponse
+    {
+        $data = $request->validate([
+            'delta' => ['required', 'integer', 'in:-1,1'],
+        ]);
+
+        $cart = session('pos_cart', []);
+
+        if (! isset($cart[$index]) || ($cart[$index]['kind'] ?? null) !== 'item') {
+            return back();
+        }
+
+        $quantity = max(1, (int) ($cart[$index]['quantity'] ?? 1) + (int) $data['delta']);
+        $item = Item::query()->find($cart[$index]['item_id'] ?? null);
+
+        // A sale cannot go past the stock on hand.
+        if ($item && ! $item->is_rental && $quantity > $item->stock) {
+            return back()->withErrors([
+                'cart' => $item->name.' has only '.$item->stock.' in stock.',
+            ]);
+        }
+
+        $cart[$index]['quantity'] = $quantity;
         session(['pos_cart' => $cart]);
 
         return back();
@@ -103,7 +164,10 @@ class PosController extends Controller
                 'change_due' => $data['payment_method'] === 'cash'
                     ? round((float) $data['amount_received'] - $total, 2)
                     : null,
-                'ewallet_ref' => $data['ewallet_ref'] ?? null,
+                // A cash sale has no e-wallet reference.
+                'ewallet_ref' => $data['payment_method'] === 'ewallet'
+                    ? ($data['ewallet_ref'] ?? null)
+                    : null,
                 'sold_by' => $request->user()->id,
                 'sold_at' => now(),
             ]);
@@ -182,11 +246,11 @@ class PosController extends Controller
 
         return redirect()
             ->route('pos.index')
-            ->with('status', 'Sale '.$sale->receipt_no.' completed. Total ₱'.number_format($total, 2).'.');
+            ->with('receipt', $sale->id);
     }
 
     /**
-     * @return list<array{kind: string, item_id: ?int, booking_id: ?int, description: string, quantity: int, unit_price: float, line_total: float, rental: bool}>
+     * @return list<array{kind: string, item_id: ?int, booking_id: ?int, description: string, sub: string, quantity: int, unit_price: float, line_total: float, rental: bool}>
      */
     private function priceLines(): array
     {
@@ -210,6 +274,7 @@ class PosController extends Controller
                     'booking_id' => null,
                     'player_id' => $player->id,
                     'description' => $line['description'] ?? ('Open play · '.$player->name),
+                    'sub' => 'Open play fee',
                     'quantity' => 1,
                     'unit_price' => $unit,
                     'line_total' => $unit,
@@ -227,6 +292,7 @@ class PosController extends Controller
                     'item_id' => null,
                     'booking_id' => null,
                     'description' => $line['description'] ?? 'Reschedule fee',
+                    'sub' => 'Reschedule fee',
                     'quantity' => 1,
                     'unit_price' => $unit,
                     'line_total' => $unit,
@@ -245,15 +311,16 @@ class PosController extends Controller
 
                 $unit = (float) $booking->amount;
                 $description = ($booking->court?->name ?? 'Court').' · '
-                    .$booking->booking_date->format('j M').' · '
-                    .hour_label($booking->start_hour).' · '
-                    .$booking->hours.' hr';
+                    .$booking->booking_date->format('D, j M').' · '
+                    .hour_label($booking->start_hour).' to '
+                    .hour_label($booking->start_hour + $booking->hours);
 
                 $lines[] = [
                     'kind' => 'court_fee',
                     'item_id' => null,
                     'booking_id' => $booking->id,
                     'description' => $description,
+                    'sub' => 'Walk-in court fee',
                     'quantity' => 1,
                     'unit_price' => $unit,
                     'line_total' => round($unit, 2),
@@ -276,6 +343,9 @@ class PosController extends Controller
                 'item_id' => $item->id,
                 'booking_id' => null,
                 'description' => $item->name,
+                'sub' => $item->is_rental
+                    ? 'Rental'
+                    : '₱'.number_format($unit).' each',
                 'quantity' => $quantity,
                 'unit_price' => $unit,
                 'line_total' => round($unit * $quantity, 2),

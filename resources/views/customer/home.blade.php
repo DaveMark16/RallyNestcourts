@@ -13,8 +13,8 @@
 
     <div class="rn-stack">
         <a class="rn-btn primary full" href="{{ route('booking.slots') }}">Book a court</a>
+        <a class="rn-btn full" href="{{ route('join-open-play') }}">Join open play</a>
         <a class="rn-btn full" href="{{ route('booking.find') }}">Find my booking</a>
-        <a class="rn-btn full" href="{{ route('policy') }}">Booking and rain policy</a>
     </div>
 
     <div class="rn-court-pic">
@@ -37,14 +37,14 @@
         <h3>How booking works</h3>
         <p class="rn-note">1&nbsp;&nbsp;Pick a date and an open time slot</p>
         <p class="rn-note">2&nbsp;&nbsp;Enter your name, mobile and email</p>
-        <p class="rn-note">3&nbsp;&nbsp;Confirm your booking and show the reference at the counter</p>
+        <p class="rn-note">3&nbsp;&nbsp;Pay online (GCash or bank transfer)</p>
     </div>
 
     <div class="rn-card soft">
         <h3>Good to know</h3>
-        <p class="rn-note">Walk-ins pay at the counter if a court is open.</p>
-        <p class="rn-note">Rained out? We move your booking to the nearest free time.</p>
-        <p class="rn-note">Your time ends at the booked end time, so the next players can start.</p>
+        <p class="rn-note">Online bookings are paid in full online. Walk-ins pay at the counter if a court is open.</p>
+        <p class="rn-note">Rained out? We move your booking and email you the new schedule.</p>
+        <p class="rn-note">Open play: pay per player, check in at the counter, and the queue puts you into doubles games in turn.</p>
     </div>
 
     <div class="rn-foot">

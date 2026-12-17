@@ -1,10 +1,13 @@
-<x-customer-layout :title="__('Booked')">
-    <div class="rn-steps">
-        <span class="done">1 Choose a slot</span>
-        <span class="done">2 Your details</span>
-        <span class="on">3 Booked</span>
-    </div>
+@php
+    $method = match ($booking->payment_method) {
+        'gcash' => 'GCash',
+        'card' => 'card',
+        'bank_transfer' => 'Bank transfer',
+        default => 'PayMongo',
+    };
+@endphp
 
+<x-customer-layout :title="__('Booked')">
     <div class="rn-done" aria-hidden="true"></div>
     <h1 class="rn-hero rn-center">You're booked</h1>
     <p class="rn-note rn-center">Show this reference at the counter when you arrive.</p>
@@ -20,15 +23,15 @@
         </div>
         <div class="rn-kv">
             <span>Court</span>
-            <span>{{ $booking->court?->name }}</span>
+            <span><x-court-mark />{{ $booking->court?->name }}</span>
         </div>
         <div class="rn-kv">
             <span>Time</span>
             <span>{{ hour_label($booking->start_hour) }} to {{ hour_label($booking->start_hour + $booking->hours) }}</span>
         </div>
         <div class="rn-kv">
-            <span>Total</span>
-            <span>₱{{ number_format((float) $booking->amount, 2) }}</span>
+            <span>Paid</span>
+            <span>₱{{ number_format((float) $booking->amount, 2) }} via {{ $method }}</span>
         </div>
     </div>
 

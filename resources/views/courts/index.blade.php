@@ -1,5 +1,8 @@
 @php
     $selectedCourt = $selected ? $courts->firstWhere('id', $selected['court_id']) : null;
+    $walkInHref = $walkIn
+        ? route('courts.index', ['date' => $date->toDateString(), 'court' => $walkIn['court_id'], 'hour' => $walkIn['hour']])
+        : route('courts.index', ['date' => $date->toDateString()]).'#courts-grid';
 @endphp
 
 <x-staff-layout :title="__('Today\'s courts')">
@@ -11,7 +14,7 @@
         <div class="rn-head-actions">
             <span class="rn-badge green live">Live</span>
             <a class="rn-btn" href="{{ route('walkin-reschedule.index') }}">Walk-in reschedule</a>
-            <a class="rn-btn primary" href="#courts-grid">+ Walk-in booking</a>
+            <a class="rn-btn primary" href="{{ $walkInHref }}">+ Walk-in booking</a>
         </div>
     </div>
 
@@ -19,7 +22,7 @@
         @foreach ($days as $day)
             <a class="rn-date {{ $day->isSameDay($date) ? 'on' : '' }}"
                href="{{ route('courts.index', ['date' => $day->toDateString()]) }}">
-                <small>{{ $day->format('D') }}</small>
+                <small>{{ $day->isToday() ? 'Today' : $day->format('D') }}</small>
                 <b>{{ $day->format('j') }}</b>
             </a>
         @endforeach
@@ -28,7 +31,7 @@
     <div class="rn-split">
         <div class="rn-card rn-grid-card" id="courts-grid">
             <div class="rn-grid-scroll">
-            <table class="rn-grid">
+            <table class="rn-grid equal">
                 <thead>
                     <tr>
                         <th>Time</th>
@@ -42,12 +45,23 @@
                         <tr>
                             <th>{{ hour_label($hour) }}</th>
                             @foreach ($courts as $court)
-                                @php $cell = $grid[$court->id][$hour]; @endphp
-                                <td>
+                                @php
+                                    $cell = $grid[$court->id][$hour];
+                                    $isSelected = $selected
+                                        && $selected['court_id'] === $court->id
+                                        && $selected['hour'] === $hour;
+                                @endphp
+                                <td data-court="{{ $court->id }}" data-hour="{{ $hour }}">
                                     @switch($cell['state'])
                                         @case('free')
-                                            <a class="rn-slot free"
-                                               href="{{ route('courts.index', ['date' => $date->toDateString(), 'court' => $court->id, 'hour' => $hour]) }}">Open</a>
+                                            @php
+                                                $slotHref = route('courts.index', ['date' => $date->toDateString(), 'court' => $court->id, 'hour' => $hour]);
+                                            @endphp
+                                            @if ($isSelected)
+                                                <a class="rn-slot selected" data-href="{{ $slotHref }}">Selected for walk-in</a>
+                                            @else
+                                                <a class="rn-slot free" data-href="{{ $slotHref }}" href="{{ $slotHref }}">Open</a>
+                                            @endif
                                             @break
                                         @case('booked')
                                             <a class="rn-slot booked"
@@ -57,7 +71,9 @@
                                             </a>
                                             @break
                                         @case('openplay')
-                                            <span class="rn-slot openplay">Open play · {{ $cell['session']?->players_count ?? 0 }} in line</span>
+                                            <a class="rn-slot openplay"
+                                               title="Open the open play session"
+                                               href="{{ route('open-play.show', $cell['session']) }}">Open play · {{ $cell['session']?->players_count ?? 0 }} in line</a>
                                             @break
                                         @case('blocked')
                                             <span class="rn-slot blocked" title="{{ $cell['block']?->reason ?? 'Blocked' }}">Unavailable</span>
@@ -154,62 +170,56 @@
             @elseif ($selected)
                 <h3>Walk-in booking</h3>
 
+                <div class="rn-kv">
+                    <span>Court</span>
+                    <span><x-court-mark />{{ $selectedCourt?->name }}</span>
+                </div>
+                <div class="rn-kv">
+                    <span>Date</span>
+                    <span>{{ $date->format('D, j M') }}</span>
+                </div>
+                <div class="rn-kv">
+                    <span>Time</span>
+                    <span id="rn-walkin-time">{{ hour_label($selected['hour']) }} to {{ hour_label($selected['hour'] + 1) }}</span>
+                </div>
+
                 @if ($errors->has('slot'))
                     <div class="rn-err">{{ $errors->first('slot') }}</div>
                 @endif
 
-                <form method="POST" action="{{ route('walkin.store') }}" class="rn-form">
+                <form method="POST" action="{{ route('walkin.store') }}" class="rn-form"
+                      id="rn-walkin-form"
+                      data-start="{{ $selected['hour'] }}"
+                      data-court="{{ $selected['court_id'] }}"
+                      data-rate="{{ (float) $setting->court_rate }}">
                     @csrf
                     <input type="hidden" name="court_id" value="{{ $selected['court_id'] }}">
                     <input type="hidden" name="date" value="{{ $date->toDateString() }}">
                     <input type="hidden" name="start_hour" value="{{ $selected['hour'] }}">
 
-                    <label class="rn-field">Name (optional)
+                    <label class="rn-field">Customer name (optional)
                         <input type="text" name="name" maxlength="100" placeholder="Walk-in">
                     </label>
 
-                    <label class="rn-field">Mobile (optional)
-                        <input type="text" name="mobile" maxlength="20" placeholder="0917 000 0000">
-                    </label>
+                    <div class="rn-field">Hours
+                        <div class="rn-stepper">
+                            <button type="button" class="rn-step" data-step="-1" aria-label="One hour less">−</button>
+                            <input type="text" name="hours" id="rn-walkin-hours" value="1" inputmode="numeric" readonly
+                                   data-min="1" data-max="{{ $maxHours }}">
+                            <button type="button" class="rn-step" data-step="1" aria-label="One hour more">+</button>
+                        </div>
+                    </div>
 
-                    <label class="rn-field">Hours
-                        <select name="hours">
-                            @for ($i = 1; $i <= $maxHours; $i++)
-                                <option value="{{ $i }}">{{ $i }} {{ $i === 1 ? 'hour' : 'hours' }}</option>
-                            @endfor
-                        </select>
-                    </label>
+                    <div class="rn-kv">
+                        <span>Court fee</span>
+                        <span id="rn-walkin-fee">₱{{ number_format((float) $setting->court_rate, 0) }}</span>
+                    </div>
 
-                    <p class="rn-note">₱{{ number_format((float) $setting->court_rate) }} per hour. The fee goes to the POS.</p>
+                    <button type="submit" class="rn-btn primary block">Send to POS</button>
 
-                    <button type="submit" class="rn-btn primary">Add to POS</button>
-                </form>
+                    <a class="rn-btn block" href="{{ route('courts.index', ['date' => $date->toDateString()]) }}">Cancel</a>
 
-                <h3>Block this slot</h3>
-
-                @error('block')
-                    <div class="rn-err">{{ $message }}</div>
-                @enderror
-
-                <form method="POST" action="{{ route('blocks.store') }}" class="rn-form">
-                    @csrf
-                    <input type="hidden" name="court_id" value="{{ $selected['court_id'] }}">
-                    <input type="hidden" name="date" value="{{ $date->toDateString() }}">
-                    <input type="hidden" name="start_hour" value="{{ $selected['hour'] }}">
-
-                    <label class="rn-field">Hours to block
-                        <select name="hours">
-                            @for ($i = 1; $i <= $maxHours; $i++)
-                                <option value="{{ $i }}">{{ $i }} {{ $i === 1 ? 'hour' : 'hours' }}</option>
-                            @endfor
-                        </select>
-                    </label>
-
-                    <label class="rn-field">Reason (optional)
-                        <input type="text" name="reason" maxlength="150" placeholder="Maintenance">
-                    </label>
-
-                    <button type="submit" class="rn-btn">Block this slot</button>
+                    <p class="rn-note">The slot is held now and confirmed once the sale is completed in POS.</p>
                 </form>
             @else
                 <h3>Walk-in booking</h3>
@@ -218,7 +228,7 @@
                     Click an open slot to book a walk-in, or click a booked slot to see its details.
                 </p>
 
-                <a class="rn-btn primary block" href="#courts-grid">+ Walk-in booking</a>
+                <a class="rn-btn primary block" href="{{ $walkInHref }}">+ Walk-in booking</a>
             @endif
 
             @if ($blocks->isNotEmpty())
@@ -244,16 +254,82 @@
     </div>
 
     @push('scripts')
-        @if (! $selected && ! $booking)
+        @if (! $booking)
             <script>
                 // Keep the grid current while the desk watches it. Pause when a
                 // panel is open or a field has focus, so no input is lost.
-                setInterval(function () {
-                    var field = document.activeElement;
-                    if (field && ['INPUT', 'SELECT', 'TEXTAREA'].indexOf(field.tagName) !== -1) return;
-                    if (document.visibilityState !== 'visible') return;
-                    window.location.reload();
-                }, 15000);
+                @if (! $selected)
+                    setInterval(function () {
+                        var field = document.activeElement;
+                        if (field && ['INPUT', 'SELECT', 'TEXTAREA'].indexOf(field.tagName) !== -1) return;
+                        if (document.visibilityState !== 'visible') return;
+                        window.location.reload();
+                    }, 15000);
+                @endif
+
+                // Hours stepper: the fee and the end time follow the hours.
+                (function () {
+                    var form = document.getElementById('rn-walkin-form');
+                    if (!form) return;
+
+                    var grid = document.getElementById('courts-grid');
+                    var input = document.getElementById('rn-walkin-hours');
+                    var fee = document.getElementById('rn-walkin-fee');
+                    var time = document.getElementById('rn-walkin-time');
+                    var start = Number(form.dataset.start);
+                    var court = form.dataset.court;
+                    var rate = Number(form.dataset.rate);
+
+                    function label(hour) {
+                        var h = ((hour % 24) + 24) % 24;
+                        var suffix = h < 12 ? 'AM' : 'PM';
+                        var shown = h % 12 === 0 ? 12 : h % 12;
+                        return shown + ':00 ' + suffix;
+                    }
+
+                    // Green cells follow the hours. A booked or blocked cell stops the run.
+                    function markGrid(hours) {
+                        if (!grid) return;
+
+                        var picked = [];
+                        for (var hour = start; hour < start + hours; hour++) {
+                            var td = grid.querySelector('td[data-court="' + court + '"][data-hour="' + hour + '"]');
+                            var slot = td ? td.querySelector('[data-href]') : null;
+                            if (!slot) break;
+                            picked.push(slot);
+                        }
+
+                        grid.querySelectorAll('td[data-court="' + court + '"] [data-href]').forEach(function (slot) {
+                            var on = picked.indexOf(slot) !== -1;
+                            slot.className = on ? 'rn-slot selected' : 'rn-slot free';
+                            slot.textContent = on ? 'Selected for walk-in' : 'Open';
+                            if (on) {
+                                slot.removeAttribute('href');
+                            } else {
+                                slot.setAttribute('href', slot.dataset.href);
+                            }
+                        });
+                    }
+
+                    function draw() {
+                        var hours = Number(input.value) || 1;
+                        fee.textContent = '₱' + (rate * hours).toLocaleString('en-US', { maximumFractionDigits: 0 });
+                        time.textContent = label(start) + ' to ' + label(start + hours);
+                        markGrid(hours);
+                    }
+
+                    form.querySelectorAll('.rn-step').forEach(function (button) {
+                        button.addEventListener('click', function () {
+                            var min = Number(input.dataset.min);
+                            var max = Number(input.dataset.max);
+                            var next = (Number(input.value) || 1) + Number(button.dataset.step);
+                            input.value = Math.min(max, Math.max(min, next));
+                            draw();
+                        });
+                    });
+
+                    draw();
+                })();
             </script>
         @endif
     @endpush

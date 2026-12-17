@@ -2,33 +2,44 @@
     <div class="rn-page-head">
         <div>
             <h1 class="rn-h1">Walk-in reschedule</h1>
-            <p class="rn-sub">A customer is at the counter and wants to move a paid booking.</p>
+            <p class="rn-sub">Customer is at the counter and wants to move a booking</p>
         </div>
-        <a class="rn-btn" href="{{ route('courts.index') }}">Today's courts</a>
     </div>
 
     @error('slot')
         <div class="rn-err">{{ $message }}</div>
     @enderror
 
-    <div class="rn-split">
+    <div class="rn-steps3">
+        {{-- 1. Find the booking --}}
         <div class="rn-card">
             <h3>1&nbsp;&nbsp;Find booking</h3>
 
-            <form method="GET" action="{{ route('walkin-reschedule.index') }}" class="rn-form rn-find">
+            <form method="GET" action="{{ route('walkin-reschedule.index') }}" class="rn-form">
                 <label class="rn-field">Booking reference
                     <input type="text" name="reference" maxlength="20" value="{{ $reference }}" placeholder="RN-1042" required>
                 </label>
-                <button type="submit" class="rn-btn primary">Find</button>
+                <button type="submit" class="rn-btn primary block">Find</button>
             </form>
 
             @if ($lookupError)
                 <div class="rn-err">{{ $lookupError }}</div>
             @endif
 
-            @if ($booking)
-                <h3>2&nbsp;&nbsp;Pick a new slot</h3>
+            @if ($sample && strcasecmp($sample, $reference) !== 0)
+                <p class="rn-note">
+                    Try <a href="{{ route('walkin-reschedule.index', ['reference' => $sample]) }}">{{ $sample }}</a>
+                </p>
+            @endif
+        </div>
 
+        {{-- 2. Pick the new time --}}
+        <div class="rn-card">
+            <h3>2&nbsp;&nbsp;Pick a new slot</h3>
+
+            @if (! $booking)
+                <p class="rn-note">Find a booking first.</p>
+            @else
                 <div class="rn-dates">
                     @foreach ($days as $day)
                         <a class="rn-date {{ $day->isSameDay($date) ? 'on' : '' }}"
@@ -93,11 +104,12 @@
             @endif
         </div>
 
-        <aside class="rn-side-panel">
+        {{-- 3. Fee and confirm --}}
+        <div class="rn-card">
             <h3>3&nbsp;&nbsp;Fee and confirm</h3>
 
             @if (! $booking)
-                <p class="rn-note">Find a booking first. Only paid bookings can be moved here.</p>
+                <p class="rn-note">Pick a new slot to see the fee.</p>
             @else
                 <div class="rn-kv">
                     <span>Reference</span>
@@ -114,40 +126,40 @@
                         · {{ $booking->court?->name }}
                     </span>
                 </div>
-                <div class="rn-kv">
-                    <span>New</span>
-                    <span>
-                        @if ($selected)
+
+                @if (! $selected)
+                    <p class="rn-note">Pick a new slot to see the fee.</p>
+                @else
+                    <div class="rn-kv">
+                        <span>New</span>
+                        <span>
                             {{ $date->format('D, j M') }} · {{ hour_label($selected['hour']) }}
                             · {{ $courts->firstWhere('id', $selected['court_id'])?->name }}
-                        @else
-                            Pick a slot
-                        @endif
-                    </span>
-                </div>
+                        </span>
+                    </div>
+                    <div class="rn-kv">
+                        <span>Reschedule fee</span>
+                        <span><b>₱{{ number_format($fee, 2) }}</b></span>
+                    </div>
 
-                <div class="rn-kv">
-                    <span>Reschedule fee</span>
-                    <span><b>₱{{ number_format($fee, 2) }}</b></span>
-                </div>
+                    <p class="rn-note">
+                        The booking moves now. The ₱{{ number_format($fee, 2) }} fee goes to the POS cart,
+                        so collect it at the counter.
+                    </p>
 
-                <p class="rn-note">
-                    The booking moves now. The ₱{{ number_format($fee, 2) }} fee goes to the POS cart,
-                    so collect it at the counter.
-                </p>
+                    <form method="POST" action="{{ route('walkin-reschedule.send') }}" class="rn-form">
+                        @csrf
+                        <input type="hidden" name="reference" value="{{ $booking->reference }}">
+                        <input type="hidden" name="date" value="{{ $date->toDateString() }}">
+                        <input type="hidden" name="court_id" value="{{ $selected['court_id'] }}">
+                        <input type="hidden" name="start_hour" value="{{ $selected['hour'] }}">
 
-                <form method="POST" action="{{ route('walkin-reschedule.send') }}" class="rn-form">
-                    @csrf
-                    <input type="hidden" name="reference" value="{{ $booking->reference }}">
-                    <input type="hidden" name="date" value="{{ $date->toDateString() }}">
-                    <input type="hidden" name="court_id" value="{{ $selected['court_id'] ?? '' }}">
-                    <input type="hidden" name="start_hour" value="{{ $selected['hour'] ?? '' }}">
-
-                    <button type="submit" class="rn-btn primary" @disabled(! $selected)>
-                        Move and charge ₱{{ number_format($fee, 2) }}
-                    </button>
-                </form>
+                        <button type="submit" class="rn-btn primary block">
+                            Move and charge ₱{{ number_format($fee, 2) }}
+                        </button>
+                    </form>
+                @endif
             @endif
-        </aside>
+        </div>
     </div>
 </x-staff-layout>
