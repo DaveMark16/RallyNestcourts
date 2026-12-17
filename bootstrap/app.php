@@ -11,6 +11,12 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Render (and most hosts) put a TLS proxy in front of the app; trust it so
+        // HTTPS detection and per-visitor rate limits see the real client.
+        $middleware->trustProxies(at: '*');
+
+        $middleware->web(append: [\App\Http\Middleware\SecurityHeaders::class]);
+
         $middleware->alias([
             'role' => \App\Http\Middleware\EnsureRole::class,
         ]);
