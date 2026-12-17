@@ -13,6 +13,7 @@ use App\Services\Booker;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -141,21 +142,26 @@ class CustomerBookingController extends Controller
             'amount' => (float) $booking->amount,
         ]);
 
+        self::rememberOwnBooking($booking);
+
         return redirect()->route('booking.pay', $booking->reference);
     }
 
     /**
-     * The PayMongo page. No gateway is connected, so the page shows the
-     * waiting state and the confirm step plays the webhook.
+     * The PayMongo page. No gateway is connected yet, so the payment forms
+     * only work when the simulator is switched on (PAYMENTS_SIMULATED).
      */
     public function pay(Booking $booking): View|RedirectResponse
     {
+        $this->ensureOwnBooking($booking);
+
         if ($booking->status === 'paid') {
             return redirect()->route('booking.confirmed', $booking->reference);
         }
 
         return view('customer.pay', [
             'booking' => $booking->load('court'),
+            'simulated' => (bool) config('services.paymongo.simulate'),
         ]);
     }
 
@@ -164,32 +170,7 @@ class CustomerBookingController extends Controller
      */
     public function payConfirm(Booking $booking): RedirectResponse
     {
-        if ($booking->status !== 'paid') {
-            $booking->update([
-                'status' => 'paid',
-                'payment_method' => 'gcash',
-                'paid_at' => now(),
-                'hold_expires_at' => null,
-            ]);
-
-            Payment::create([
-                'booking_id' => $booking->id,
-                'provider' => 'paymongo',
-                'method' => 'gcash',
-                'amount' => $booking->amount,
-                'status' => 'paid',
-                'provider_reference' => 'pay_'.Str::random(24),
-                'paid_at' => now(),
-            ]);
-
-            AuditLog::record('booking.paid', $booking, [
-                'reference' => $booking->reference,
-                'amount' => (float) $booking->amount,
-                'provider' => 'paymongo',
-            ]);
-        }
-
-        return redirect()->route('booking.confirmed', $booking->reference);
+        return $this->markPaid($booking, 'gcash', 'pay_'.Str::random(24));
     }
 
     /**
@@ -197,38 +178,11 @@ class CustomerBookingController extends Controller
      */
     public function payGcash(Request $request, Booking $booking): RedirectResponse
     {
-        if ($booking->status === 'paid') {
-            return redirect()->route('booking.confirmed', $booking->reference);
-        }
-
         $data = $request->validate([
             'gcash_number' => ['required', 'string', 'max:20'],
         ]);
 
-        $booking->update([
-            'status' => 'paid',
-            'payment_method' => 'gcash',
-            'paid_at' => now(),
-            'hold_expires_at' => null,
-        ]);
-
-        Payment::create([
-            'booking_id' => $booking->id,
-            'provider' => 'paymongo',
-            'method' => 'gcash',
-            'amount' => $booking->amount,
-            'status' => 'paid',
-            'provider_reference' => 'gcash_'.$data['gcash_number'],
-            'paid_at' => now(),
-        ]);
-
-        AuditLog::record('booking.paid', $booking, [
-            'reference' => $booking->reference,
-            'amount' => (float) $booking->amount,
-            'provider' => 'paymongo',
-        ]);
-
-        return redirect()->route('booking.confirmed', $booking->reference);
+        return $this->markPaid($booking, 'gcash', 'gcash_'.$data['gcash_number']);
     }
 
     /**
@@ -237,10 +191,6 @@ class CustomerBookingController extends Controller
      */
     public function payBank(Request $request, Booking $booking): RedirectResponse
     {
-        if ($booking->status === 'paid') {
-            return redirect()->route('booking.confirmed', $booking->reference);
-        }
-
         $data = $request->validate([
             'bank_name' => ['required', 'string', 'max:100'],
             'account_name' => ['required', 'string', 'max:100'],
@@ -248,34 +198,71 @@ class CustomerBookingController extends Controller
             'reference_number' => ['required', 'string', 'max:50'],
         ]);
 
-        $booking->update([
-            'status' => 'paid',
-            'payment_method' => 'bank_transfer',
-            'paid_at' => now(),
-            'hold_expires_at' => null,
-        ]);
+        return $this->markPaid($booking, 'bank_transfer', 'bank_'.$data['reference_number']);
+    }
 
-        Payment::create([
-            'booking_id' => $booking->id,
-            'provider' => 'paymongo',
-            'method' => 'bank_transfer',
-            'amount' => $booking->amount,
-            'status' => 'paid',
-            'provider_reference' => 'bank_'.$data['reference_number'],
-            'paid_at' => now(),
-        ]);
+    /**
+     * Mark a held booking paid. Only the customer who made the booking may
+     * pay, only while the simulator is on, and only while the hold is live:
+     * once the hold ends the slot may belong to someone else.
+     */
+    private function markPaid(Booking $booking, string $method, string $providerReference): RedirectResponse
+    {
+        $this->ensureOwnBooking($booking);
 
-        AuditLog::record('booking.paid', $booking, [
-            'reference' => $booking->reference,
-            'amount' => (float) $booking->amount,
-            'provider' => 'paymongo',
-        ]);
+        abort_unless(config('services.paymongo.simulate'), 404);
+
+        $paid = DB::transaction(function () use ($booking, $method, $providerReference) {
+            $booking = Booking::query()->whereKey($booking->getKey())->lockForUpdate()->first();
+
+            if ($booking->status === 'paid') {
+                return true;
+            }
+
+            if ($booking->status !== 'pending'
+                || ($booking->hold_expires_at && $booking->hold_expires_at->isPast())) {
+                return false;
+            }
+
+            $booking->update([
+                'status' => 'paid',
+                'payment_method' => $method,
+                'paid_at' => now(),
+                'hold_expires_at' => null,
+            ]);
+
+            Payment::create([
+                'booking_id' => $booking->id,
+                'provider' => 'paymongo',
+                'method' => $method,
+                'amount' => $booking->amount,
+                'status' => 'paid',
+                'provider_reference' => $providerReference,
+                'paid_at' => now(),
+            ]);
+
+            AuditLog::record('booking.paid', $booking, [
+                'reference' => $booking->reference,
+                'amount' => (float) $booking->amount,
+                'provider' => 'paymongo',
+            ]);
+
+            return true;
+        });
+
+        if (! $paid) {
+            return redirect()
+                ->route('booking.slots', ['date' => $booking->booking_date->toDateString()])
+                ->withErrors(['slot' => 'Your 15-minute hold ended before payment. Please book the slot again.']);
+        }
 
         return redirect()->route('booking.confirmed', $booking->reference);
     }
 
     public function confirmed(Booking $booking): View
     {
+        $this->ensureOwnBooking($booking);
+
         // Keep the reference on this phone, so the customer does not have to
         // type it again on the "Find my booking" page.
         session(['last_booking' => [
@@ -337,6 +324,10 @@ class CustomerBookingController extends Controller
                 ->where('customer_mobile', $mobile)
                 ->first();
 
+            if ($booking) {
+                self::rememberOwnBooking($booking);
+            }
+
             return view('customer.find', [
                 'booking' => $booking,
                 'bookings' => null,
@@ -366,6 +357,26 @@ class CustomerBookingController extends Controller
             'reference' => '',
             'mobile' => $mobile,
         ]);
+    }
+
+    /**
+     * Bookings this browser made or proved it owns (reference and mobile).
+     * Pages keyed only by the reference check this list, so a guessed
+     * reference shows nothing.
+     */
+    public static function rememberOwnBooking(Booking $booking): void
+    {
+        $own = session('own_bookings', []);
+
+        if (! in_array($booking->reference, $own, true)) {
+            $own[] = $booking->reference;
+            session(['own_bookings' => array_slice($own, -20)]);
+        }
+    }
+
+    public static function ensureOwnBooking(Booking $booking): void
+    {
+        abort_unless(in_array($booking->reference, session('own_bookings', []), true), 404);
     }
 
     /**

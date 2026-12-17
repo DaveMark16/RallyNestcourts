@@ -28,6 +28,12 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // No PayMongo account is connected yet. While this is on, the pay page
+    // marks a booking paid without taking money, so keep it off in production.
+    'paymongo' => [
+        'simulate' => (bool) env('PAYMENTS_SIMULATED', env('APP_ENV', 'production') !== 'production'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

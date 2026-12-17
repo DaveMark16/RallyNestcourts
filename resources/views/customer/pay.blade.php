@@ -17,6 +17,9 @@
         </div>
     </div>
 
+    @if (! $simulated)
+        <p class="rn-note rn-center">Online payment is not available yet. Please book and pay at the counter.</p>
+    @else
     <div class="rn-stack" style="flex-direction:row;gap:8px;">
         <button type="button" id="tab-gcash" class="rn-btn primary full">GCash</button>
         <button type="button" id="tab-bank" class="rn-btn full">Bank transfer</button>
@@ -78,4 +81,5 @@
             show('gcash');
         })();
     </script>
+    @endif
 </x-customer-layout>
