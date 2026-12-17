@@ -163,7 +163,7 @@ class OpenPlayController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
-            'mobile' => ['nullable', 'string', 'max:20'],
+            'mobile' => ['nullable', 'string', 'max:20', CustomerBookingController::MOBILE_FORMAT],
             'email' => ['nullable', 'email', 'max:150'],
         ]);
 
@@ -176,7 +176,7 @@ class OpenPlayController extends Controller
                 throw ValidationException::withMessages(['player' => 'This session is closed.']);
             }
 
-            if ($fresh->players()->count() >= $fresh->max_players) {
+            if ($fresh->players()->where('status', '!=', 'cancelled')->count() >= $fresh->max_players) {
                 throw ValidationException::withMessages(['player' => 'The session is full.']);
             }
 
@@ -245,7 +245,9 @@ class OpenPlayController extends Controller
                 ->flatMap(fn (OpenPlayGame $game) => $game->players->pluck('id'))
                 ->all();
 
+            // Same line as the session page: only players who paid at the desk.
             $queued = $fresh->players()
+                ->where('status', 'paid')
                 ->whereNotIn('id', $activeGamePlayerIds)
                 ->orderBy('queue_position')
                 ->limit(4)
@@ -307,6 +309,8 @@ class OpenPlayController extends Controller
      */
     public function endGame(Request $request, OpenPlaySession $session, OpenPlayGame $game): RedirectResponse
     {
+        abort_unless($game->open_play_session_id === $session->id, 404);
+
         if ($game->ended_at !== null) {
             return back()->withErrors(['game' => 'This game already ended.']);
         }
@@ -339,6 +343,16 @@ class OpenPlayController extends Controller
     {
         if ($player->open_play_session_id !== $session->id) {
             abort(404);
+        }
+
+        if ($player->status !== 'pending') {
+            return back()->withErrors(['player' => $player->name.' has nothing to pay.']);
+        }
+
+        foreach (session('pos_cart', []) as $line) {
+            if (($line['kind'] ?? null) === 'open_play_fee' && (int) ($line['player_id'] ?? 0) === $player->id) {
+                return redirect()->route('pos.index')->withErrors(['cart' => $player->name.' fee is already in the cart.']);
+            }
         }
 
         $cart = session('pos_cart', []);

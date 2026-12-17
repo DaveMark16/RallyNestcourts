@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -47,6 +48,12 @@ class ProfileController extends Controller
         ]);
 
         $user = $request->user();
+
+        // Never leave the venue without an active owner, same rule as Staff accounts.
+        if ($user->role === 'owner'
+            && User::query()->where('role', 'owner')->where('is_active', true)->whereKeyNot($user->id)->doesntExist()) {
+            return back()->withErrors(['password' => 'You are the only active owner. Add another owner before deleting this account.'], 'userDeletion');
+        }
 
         Auth::logout();
 

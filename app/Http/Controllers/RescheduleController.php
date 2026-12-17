@@ -56,7 +56,7 @@ class RescheduleController extends Controller
         $data = $request->validate([
             'reference' => ['required', 'string', 'max:20'],
             'mobile' => ['required', 'string', 'max:20'],
-            'date' => ['required', 'date', 'after_or_equal:today'],
+            'date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today', 'before_or_equal:'.CustomerBookingController::LAST_BOOKABLE],
             'start_hour' => ['required', 'integer', 'min:0', 'max:23'],
             'reason' => ['required', 'in:rain,schedule_conflict,other'],
             'note' => ['nullable', 'string', 'max:500'],

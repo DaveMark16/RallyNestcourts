@@ -48,6 +48,19 @@ class XenditWebhookController extends Controller
 
             $booking = Booking::query()->whereKey($payment->booking_id)->lockForUpdate()->first();
 
+            // Xendit fixes the invoice amount, so less than the booking means a tampered or partial payment.
+            if ($amount > 0 && $amount < round((float) $payment->amount, 2)) {
+                AuditLog::record('booking.payment_short', $booking ?? $payment, [
+                    'reference' => $booking?->reference,
+                    'invoice' => $invoiceId,
+                    'amount' => $amount,
+                    'expected' => (float) $payment->amount,
+                    'note' => 'Paid less than the booking total. Check this invoice in Xendit.',
+                ]);
+
+                return;
+            }
+
             $payment->update([
                 'status' => 'paid',
                 'method' => $method,

@@ -23,7 +23,7 @@ class WalkInController extends Controller
             'start_hour' => ['required', 'integer', 'min:0', 'max:23'],
             'hours' => ['required', 'integer', 'min:1', 'max:6'],
             'name' => ['nullable', 'string', 'max:100'],
-            'mobile' => ['nullable', 'string', 'max:20'],
+            'mobile' => ['nullable', 'string', 'max:20', CustomerBookingController::MOBILE_FORMAT],
         ]);
 
         $date = Carbon::parse($data['date'])->startOfDay();

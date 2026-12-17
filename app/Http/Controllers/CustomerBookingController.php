@@ -20,6 +20,12 @@ use Illuminate\View\View;
 
 class CustomerBookingController extends Controller
 {
+    /** Digits with an optional leading +, spaces or dashes: 09XX XXX XXXX or +63 9XX XXX XXXX. */
+    public const MOBILE_FORMAT = 'regex:/^\\+?[0-9][0-9 \\-]{6,18}$/';
+
+    /** How far ahead a customer can book or ask to move a booking. */
+    public const LAST_BOOKABLE = 'today +90 days';
+
     public function home(Availability $availability): View
     {
         return view('customer.home', [
@@ -66,7 +72,7 @@ class CustomerBookingController extends Controller
     {
         $data = $request->validate([
             'court_id' => ['required', 'integer', 'exists:courts,id'],
-            'date' => ['required', 'date', 'after_or_equal:today'],
+            'date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today', 'before_or_equal:'.self::LAST_BOOKABLE],
             'start_hour' => ['required', 'integer', 'min:0', 'max:23'],
             'hours' => ['required', 'integer', 'min:1', 'max:4'],
         ]);
@@ -98,11 +104,11 @@ class CustomerBookingController extends Controller
     {
         $data = $request->validate([
             'court_id' => ['required', 'integer', 'exists:courts,id'],
-            'date' => ['required', 'date', 'after_or_equal:today'],
+            'date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today', 'before_or_equal:'.self::LAST_BOOKABLE],
             'start_hour' => ['required', 'integer', 'min:0', 'max:23'],
             'hours' => ['required', 'integer', 'min:1', 'max:4'],
             'name' => ['required', 'string', 'max:100'],
-            'mobile' => ['required', 'string', 'max:20'],
+            'mobile' => ['required', 'string', 'max:20', self::MOBILE_FORMAT],
             'email' => ['nullable', 'email', 'max:150'],
             'agree' => ['accepted'],
         ], [
@@ -224,7 +230,7 @@ class CustomerBookingController extends Controller
     public function payGcash(Request $request, Booking $booking): RedirectResponse
     {
         $data = $request->validate([
-            'gcash_number' => ['required', 'string', 'max:20'],
+            'gcash_number' => ['required', 'string', 'max:20', self::MOBILE_FORMAT],
         ]);
 
         return $this->markPaid($booking, 'gcash', 'gcash_'.$data['gcash_number']);
