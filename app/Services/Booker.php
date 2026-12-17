@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Booking;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -42,6 +43,48 @@ class Booker
                 'start_hour' => $startHour,
                 'hours' => $hours,
             ]);
+        });
+    }
+
+    /**
+     * Create several bookings on one day in one go: all of them or none.
+     * Each run is one court and back-to-back hours, priced on its own.
+     * They share the first booking's reference as group_reference.
+     *
+     * @param  list<array{court_id: int, start_hour: int, hours: int}>  $runs
+     * @param  array<string, mixed>  $attributes  shared customer fields, without amount
+     * @return Collection<int, Booking>|null null when any run is not free
+     */
+    public function createGroup(CarbonInterface $date, array $runs, array $attributes, string $referencePrefix): ?Collection
+    {
+        return DB::transaction(function () use ($date, $runs, $attributes, $referencePrefix) {
+            $this->lock->hold();
+
+            foreach ($runs as $run) {
+                if (! $this->availability->isFree($run['court_id'], $date, $run['start_hour'], $run['hours'])) {
+                    return null;
+                }
+            }
+
+            $group = null;
+            $bookings = collect();
+
+            foreach ($runs as $run) {
+                $reference = Booking::nextReference($referencePrefix);
+                $group ??= count($runs) > 1 ? $reference : null;
+
+                $bookings->push(Booking::create($attributes + [
+                    'reference' => $reference,
+                    'group_reference' => $group,
+                    'court_id' => $run['court_id'],
+                    'booking_date' => $date->toDateString(),
+                    'start_hour' => $run['start_hour'],
+                    'hours' => $run['hours'],
+                    'amount' => $this->availability->priceFor($run['hours']),
+                ]));
+            }
+
+            return $bookings;
         });
     }
 }
