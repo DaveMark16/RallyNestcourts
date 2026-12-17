@@ -14,6 +14,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => \App\Http\Middleware\EnsureRole::class,
         ]);
+
+        // Xendit cannot send a CSRF token; the webhook checks its callback token instead.
+        $middleware->validateCsrfTokens(except: ['webhooks/xendit']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

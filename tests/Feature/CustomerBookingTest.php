@@ -15,7 +15,7 @@ beforeEach(function () {
     ]);
 });
 
-it('holds an online slot, then marks it paid after PayMongo confirms', function () {
+it('holds an online slot, then marks it paid with the payment simulator', function () {
     $this->post(route('booking.store'), [
         'court_id' => $this->court->id,
         'date' => today()->toDateString(),
@@ -45,7 +45,7 @@ it('holds an online slot, then marks it paid after PayMongo confirms', function 
         ->and($booking->payment_method)->toBe('gcash')
         ->and($booking->paid_at)->not->toBeNull()
         ->and(Payment::query()->count())->toBe(1)
-        ->and(Payment::query()->first()->provider)->toBe('paymongo')
+        ->and(Payment::query()->first()->provider)->toBe('simulated')
         ->and(Payment::query()->first()->status)->toBe('paid');
 });
 

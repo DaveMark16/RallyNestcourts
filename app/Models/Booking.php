@@ -44,6 +44,11 @@ class Booking extends Model
         return $this->belongsTo(Court::class);
     }
 
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
+
     public function rescheduleRequests(): HasMany
     {
         return $this->hasMany(RescheduleRequest::class);

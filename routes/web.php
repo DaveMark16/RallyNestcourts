@@ -17,6 +17,7 @@ use App\Http\Controllers\RescheduleController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\StaffAccountController;
 use App\Http\Controllers\WalkInController;
+use App\Http\Controllers\XenditWebhookController;
 use Illuminate\Support\Facades\Route;
 
 // Customer pages. No login: a customer books as a guest.
@@ -26,6 +27,8 @@ Route::get('/book/details', [CustomerBookingController::class, 'details'])->name
 Route::post('/book', [CustomerBookingController::class, 'store'])->name('booking.store');
 Route::get('/book/pay/{booking:reference}', [CustomerBookingController::class, 'pay'])->name('booking.pay');
 Route::post('/book/pay/{booking:reference}', [CustomerBookingController::class, 'payConfirm'])->name('booking.pay.confirm');
+Route::post('/book/pay/{booking:reference}/checkout', [CustomerBookingController::class, 'checkout'])->name('booking.pay.checkout')->middleware('throttle:10,1');
+Route::post('/webhooks/xendit', XenditWebhookController::class)->name('webhooks.xendit');
     Route::post('/book/pay/{booking:reference}/bank', [CustomerBookingController::class, 'payBank'])->name('booking.pay.bank');
     Route::post('/book/pay/{booking:reference}/gcash', [CustomerBookingController::class, 'payGcash'])->name('booking.pay.gcash');
 Route::post('/book/reschedule', [RescheduleController::class, 'request'])->name('booking.reschedule');

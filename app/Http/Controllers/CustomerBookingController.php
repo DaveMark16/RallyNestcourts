@@ -10,6 +10,7 @@ use App\Models\Payment;
 use App\Models\Setting;
 use App\Services\Availability;
 use App\Services\Booker;
+use App\Services\Xendit;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -91,7 +92,7 @@ class CustomerBookingController extends Controller
 
     /**
      * The booking starts as pending and holds its slot for 15 minutes.
-     * The customer then pays on the PayMongo page.
+     * The customer then pays on the payment page.
      */
     public function store(Request $request, Availability $availability, Booker $booker): RedirectResponse
     {
@@ -148,10 +149,10 @@ class CustomerBookingController extends Controller
     }
 
     /**
-     * The PayMongo page. No gateway is connected yet, so the payment forms
-     * only work when the simulator is switched on (PAYMENTS_SIMULATED).
+     * The payment page: Xendit when its key is set, otherwise the simulator
+     * for local use (PAYMENTS_SIMULATED).
      */
-    public function pay(Booking $booking): View|RedirectResponse
+    public function pay(Booking $booking, Xendit $xendit): View|RedirectResponse
     {
         $this->ensureOwnBooking($booking);
 
@@ -161,12 +162,56 @@ class CustomerBookingController extends Controller
 
         return view('customer.pay', [
             'booking' => $booking->load('court'),
-            'simulated' => (bool) config('services.paymongo.simulate'),
+            'xendit' => $xendit->enabled(),
+            'simulated' => (bool) config('services.payments.simulate'),
+            'checkoutStarted' => $booking->payments()->where('status', 'pending')->exists(),
         ]);
     }
 
     /**
-     * Marks the booking paid, the way the PayMongo webhook would.
+     * Send the customer to Xendit's invoice page. The booking becomes paid
+     * when Xendit's callback arrives, not when the customer returns.
+     */
+    public function checkout(Booking $booking, Xendit $xendit): RedirectResponse
+    {
+        $this->ensureOwnBooking($booking);
+
+        abort_unless($xendit->enabled(), 404);
+
+        if ($booking->status === 'paid') {
+            return redirect()->route('booking.confirmed', $booking->reference);
+        }
+
+        if ($booking->status !== 'pending' || ($booking->hold_expires_at && $booking->hold_expires_at->isPast())) {
+            return redirect()
+                ->route('booking.slots', ['date' => $booking->booking_date->toDateString()])
+                ->withErrors(['slot' => 'Your 15-minute hold ended before payment. Please book the slot again.']);
+        }
+
+        try {
+            $checkout = $xendit->createInvoice($booking);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return back()->withErrors(['payment' => 'We could not reach Xendit. Please try again in a moment.']);
+        }
+
+        Payment::create([
+            'booking_id' => $booking->id,
+            'provider' => 'xendit',
+            'amount' => $booking->amount,
+            'status' => 'pending',
+            'provider_reference' => $checkout['id'],
+        ]);
+
+        // Give the customer time to finish on Xendit's page.
+        $booking->update(['hold_expires_at' => now()->addMinutes(30)]);
+
+        return redirect()->away($checkout['url']);
+    }
+
+    /**
+     * Marks the booking paid, the way the gateway callback would.
      */
     public function payConfirm(Booking $booking): RedirectResponse
     {
@@ -187,7 +232,7 @@ class CustomerBookingController extends Controller
 
     /**
      * Marks the booking paid after the customer fills in the bank transfer
-     * details. The bank transfer is simulated, like the PayMongo step.
+     * details. The bank transfer is simulated, like the GCash step.
      */
     public function payBank(Request $request, Booking $booking): RedirectResponse
     {
@@ -210,7 +255,7 @@ class CustomerBookingController extends Controller
     {
         $this->ensureOwnBooking($booking);
 
-        abort_unless(config('services.paymongo.simulate'), 404);
+        abort_unless(config('services.payments.simulate'), 404);
 
         $paid = DB::transaction(function () use ($booking, $method, $providerReference) {
             $booking = Booking::query()->whereKey($booking->getKey())->lockForUpdate()->first();
@@ -233,7 +278,7 @@ class CustomerBookingController extends Controller
 
             Payment::create([
                 'booking_id' => $booking->id,
-                'provider' => 'paymongo',
+                'provider' => 'simulated',
                 'method' => $method,
                 'amount' => $booking->amount,
                 'status' => 'paid',
@@ -244,7 +289,7 @@ class CustomerBookingController extends Controller
             AuditLog::record('booking.paid', $booking, [
                 'reference' => $booking->reference,
                 'amount' => (float) $booking->amount,
-                'provider' => 'paymongo',
+                'provider' => 'simulated',
             ]);
 
             return true;
