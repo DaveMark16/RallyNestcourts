@@ -115,6 +115,8 @@ class XenditWebhookController extends Controller
                     'method' => $method,
                 ]);
             }
+
+            Booking::issueInvoice($group);
         });
 
         return response('OK', 200);

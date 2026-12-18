@@ -10,6 +10,7 @@ use App\Models\Payment;
 use App\Models\Setting;
 use App\Services\Availability;
 use App\Services\Booker;
+use App\Services\BookingLock;
 use App\Services\Xendit;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -119,8 +120,14 @@ class CustomerBookingController extends Controller
             'name' => ['required', 'string', 'max:100', self::NAME_FORMAT],
             'mobile' => ['required', 'string', 'max:20', self::MOBILE_FORMAT],
             'email' => ['nullable', 'email', 'max:150'],
+            // Only for a customer who needs a business invoice (BIR: buyer's TIN and address).
+            'buyer_tin' => ['nullable', 'string', 'max:20', Setting::TIN_FORMAT, 'required_with:buyer_address'],
+            'buyer_address' => ['nullable', 'string', 'max:255', 'required_with:buyer_tin'],
             'agree' => ['accepted'],
         ], [
+            'buyer_tin.regex' => 'Enter the TIN as 000-000-000 or 000-000-000-00000.',
+            'buyer_tin.required_with' => 'Add the TIN too, or clear the business address.',
+            'buyer_address.required_with' => 'Add the registered address too, or clear the TIN.',
             'agree.accepted' => 'Please agree to the booking and rain policy.',
         ]);
 
@@ -143,6 +150,8 @@ class CustomerBookingController extends Controller
                 'customer_name' => $data['name'],
                 'customer_mobile' => $data['mobile'],
                 'customer_email' => $data['email'] ?? null,
+                'buyer_tin' => $data['buyer_tin'] ?? null,
+                'buyer_address' => $data['buyer_address'] ?? null,
                 'source' => 'online',
                 'status' => 'pending',
                 'hold_expires_at' => now()->addMinutes(15),
@@ -291,6 +300,8 @@ class CustomerBookingController extends Controller
         abort_unless(config('services.payments.simulate'), 404);
 
         $paid = DB::transaction(function () use ($booking, $method, $providerReference) {
+            // The invoice number below must not be taken twice.
+            app(BookingLock::class)->hold();
             $group = $booking->group(lock: true);
 
             if ($group->every(fn (Booking $one) => $one->status === 'paid')) {
@@ -326,6 +337,8 @@ class CustomerBookingController extends Controller
                 'paid_at' => now(),
             ]);
 
+            Booking::issueInvoice($group);
+
             return true;
         });
 
@@ -351,6 +364,7 @@ class CustomerBookingController extends Controller
 
         return view('customer.confirmed', [
             'booking' => $booking,
+            'setting' => Setting::current(),
             'group' => $booking->group()->load('court'),
         ]);
     }

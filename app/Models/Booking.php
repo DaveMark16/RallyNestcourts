@@ -27,6 +27,9 @@ class Booking extends Model
         'hold_expires_at',
         'notes',
         'created_by',
+        'invoice_seq',
+        'buyer_tin',
+        'buyer_address',
     ];
 
     protected function casts(): array
@@ -38,6 +41,7 @@ class Booking extends Model
             'amount' => 'decimal:2',
             'paid_at' => 'datetime',
             'hold_expires_at' => 'datetime',
+            'invoice_seq' => 'integer',
         ];
     }
 
@@ -106,5 +110,30 @@ class Booking extends Model
         } while (static::query()->where('reference', $reference)->exists());
 
         return $reference;
+    }
+
+    /**
+     * Give a paid group the next online invoice number, once. Call this inside
+     * the transaction that holds BookingLock, so two payments cannot take the
+     * same number.
+     *
+     * @param  Collection<int, Booking>  $group
+     */
+    public static function issueInvoice(Collection $group): void
+    {
+        if ($group->isEmpty() || $group->contains(fn (Booking $one) => $one->invoice_seq)) {
+            return;
+        }
+
+        $seq = (int) static::query()->max('invoice_seq') + 1;
+
+        static::query()->whereKey($group->modelKeys())->update(['invoice_seq' => $seq]);
+        $group->each(fn (Booking $one) => $one->invoice_seq = $seq);
+    }
+
+    /** Online invoices run in their own series, apart from the counter's S- numbers. */
+    public function invoiceNo(): ?string
+    {
+        return $this->invoice_seq ? 'OI-'.str_pad((string) $this->invoice_seq, 6, '0', STR_PAD_LEFT) : null;
     }
 }

@@ -224,10 +224,10 @@
 
     @if ($receipt)
         <div class="rn-overlay">
-            <div class="rn-dialog rn-receipt" role="dialog" aria-modal="true" aria-label="Receipt {{ $receipt->receipt_no }}">
+            <div class="rn-dialog rn-receipt" role="dialog" aria-modal="true" aria-label="Invoice {{ $receipt->receipt_no }}">
                 <div class="rn-receipt-top">
-                    <h3>Receipt {{ $receipt->receipt_no }}</h3>
-                    <a class="rn-receipt-x" href="{{ route('pos.index') }}" aria-label="Close the receipt">×</a>
+                    <h3>Invoice {{ $receipt->receipt_no }}</h3>
+                    <a class="rn-receipt-x" href="{{ route('pos.index') }}" aria-label="Close the invoice">×</a>
                 </div>
 
                 <div class="rn-receipt-brand">
@@ -258,6 +258,8 @@
                 <div class="rn-receipt-row"><span>Total</span><span>₱{{ number_format((float) $receipt->total) }}</span></div>
                 <div class="rn-receipt-row"><span>Received</span><span>₱{{ number_format((float) $receipt->amount_received) }}</span></div>
                 <div class="rn-receipt-row"><span>Change</span><span>₱{{ number_format((float) ($receipt->change_due ?? 0)) }}</span></div>
+
+                <x-bir-lines :setting="$setting" :total="$receipt->total" row-class="rn-receipt-row" />
 
                 <div class="rn-receipt-actions">
                     <button type="button" class="rn-btn" onclick="window.print()">Print</button>
