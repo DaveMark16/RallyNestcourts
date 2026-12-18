@@ -236,3 +236,27 @@ test('@smoke a customer cannot pick more than 6 hours at once', async ({ page })
   await expect(page.locator('a.rn-slot.free')).toHaveCount(0);
   await expect(page.locator('.rn-pick')).toContainText('₱1,800.00');
 });
+
+test('@smoke one visitor cannot hold more than 12 unpaid hours', async ({ page }) => {
+  const date = day(8);
+  await page.goto(`/book?date=${date}`);
+  const ids = [...new Set((await page.locator('a.rn-slot.free').evaluateAll((as) => as.map((a) => new URL(a.href).searchParams.get('slots'))))
+    .map((s) => s.split('-')[0]))];
+  test.skip(ids.length < 2, 'needs two courts in the seed');
+
+  const hold = async (slots) => {
+    await page.goto(`/book/details?date=${date}&slots=${slots}`);
+    await page.fill('input[name=name]', 'QA Hoarder');
+    await page.fill('input[name=mobile]', '09170000008');
+    await page.check('input[name=agree]');
+    await page.getByRole('button', { name: 'Pay' }).click();
+  };
+  const six = (c) => [8, 9, 10, 11, 12, 13].map((h) => `${c}-${h}`).join(',');
+
+  await hold(six(ids[0]));
+  await expect(page).toHaveURL(/\/book\/pay\/RN-/);
+  await hold(six(ids[1]));
+  await expect(page).toHaveURL(/\/book\/pay\/RN-/);
+  await hold(`${ids[0]}-20`);
+  await expect(page.getByText('many unpaid hours on hold')).toBeVisible();
+});
