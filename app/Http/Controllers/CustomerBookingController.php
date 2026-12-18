@@ -15,14 +15,23 @@ use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class CustomerBookingController extends Controller
 {
-    /** Digits with an optional leading +, spaces or dashes: 09XX XXX XXXX or +63 9XX XXX XXXX. */
-    public const MOBILE_FORMAT = 'regex:/^\\+?[0-9][0-9 \\-]{6,18}$/';
+    /** 7 to 15 digits, an optional leading +, single spaces or dashes between digits: 09XX XXX XXXX or +63 9XX XXX XXXX. */
+    public const MOBILE_FORMAT = 'regex:/^\\+?[0-9](?:[ \\-]?[0-9]){6,14}$/';
+
+    /** No control characters (line breaks, tabs, null bytes) in a name. */
+    public const NAME_FORMAT = 'not_regex:/[\\x00-\\x1F\\x7F]/';
+
+    /** Most court hours one visitor (IP) can hold unpaid in HOLD_WINDOW seconds, so nobody can lock up the venue. */
+    public const MAX_HELD_HOURS = 12;
+
+    public const HOLD_WINDOW = 15 * 60;
 
     /** Most hours one customer can hold in one checkout, across courts. */
     public const MAX_HOURS = 6;
@@ -107,7 +116,7 @@ class CustomerBookingController extends Controller
     {
         $data = $request->validate([
             'date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today', 'before_or_equal:'.self::LAST_BOOKABLE],
-            'name' => ['required', 'string', 'max:100'],
+            'name' => ['required', 'string', 'max:100', self::NAME_FORMAT],
             'mobile' => ['required', 'string', 'max:20', self::MOBILE_FORMAT],
             'email' => ['nullable', 'email', 'max:150'],
             'agree' => ['accepted'],
@@ -116,10 +125,20 @@ class CustomerBookingController extends Controller
         ]);
 
         $date = Carbon::parse($data['date'])->startOfDay();
+        $runs = $this->validatedRuns($request);
+        $hours = array_sum(array_column($runs, 'hours'));
+
+        $holdKey = 'booking-holds:'.$request->ip();
+
+        if (RateLimiter::attempts($holdKey) + $hours > self::MAX_HELD_HOURS) {
+            throw ValidationException::withMessages([
+                'slot' => 'You already have many unpaid hours on hold. Please pay for them or try again in 15 minutes.',
+            ]);
+        }
 
         $bookings = $booker->createGroup(
             $date,
-            $this->validatedRuns($request),
+            $runs,
             [
                 'customer_name' => $data['name'],
                 'customer_mobile' => $data['mobile'],
@@ -148,6 +167,8 @@ class CustomerBookingController extends Controller
                 'amount' => (float) $one->amount,
             ]);
         }
+
+        RateLimiter::increment($holdKey, self::HOLD_WINDOW, $hours);
 
         // The first booking stands for the group on the pay and confirmed pages.
         $booking = $bookings->first();
@@ -503,7 +524,7 @@ class CustomerBookingController extends Controller
 
     /**
      * The picked runs, or a "slot" validation error: at least one hour, at
-     * most MAX_HOURS, real hours, and courts that exist.
+     * most MAX_HOURS, real hours, and courts that exist and take bookings.
      *
      * @return list<array{court_id: int, start_hour: int, hours: int}>
      */
@@ -516,7 +537,7 @@ class CustomerBookingController extends Controller
             $picks === [] => 'Please pick at least one hour.',
             count($picks) > self::MAX_HOURS => 'You can book up to '.self::MAX_HOURS.' hours at once.',
             max(array_column($picks, 1)) > 23 => 'Please pick another time.',
-            Court::query()->whereIn('id', $courtIds)->count() !== count($courtIds) => 'Please pick another court.',
+            Court::query()->where('is_active', true)->whereIn('id', $courtIds)->count() !== count($courtIds) => 'Please pick another court.',
             default => null,
         };
 
