@@ -53,7 +53,7 @@ it('sends the customer to the Xendit invoice page', function () {
         ->post(route('booking.pay.checkout', 'RN-XND001'))
         ->assertRedirect('https://checkout-staging.xendit.co/web/inv_123');
 
-    Http::assertSent(fn ($request) => (float) $request['amount'] === 300.0
+    Http::assertSent(fn ($request) => (float) $request['amount'] === 150.0
         && $request['currency'] === 'PHP'
         && str_starts_with($request['external_id'], 'RN-XND001-'));
 

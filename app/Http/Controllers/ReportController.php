@@ -92,12 +92,15 @@ class ReportController extends Controller
 
         $onlineRows = Booking::query()
             ->where('source', 'online')
-            ->where('status', 'paid')
+            // A cancelled booking keeps its non-refundable down payment.
+            ->where(fn ($q) => $q->where('status', 'paid')
+                ->orWhere(fn ($q) => $q->where('status', 'cancelled')->whereNotNull('down_payment')->whereNotNull('paid_at')))
             ->whereDate('booking_date', '>=', $from->toDateString())
             ->whereDate('booking_date', '<=', $to->toDateString())
-            ->get(['booking_date', 'amount']);
+            ->get(['booking_date', 'amount', 'down_payment']);
 
-        $online = (float) $onlineRows->sum(fn (Booking $booking) => (float) $booking->amount);
+        // Only what was paid online; balances collected at the counter are in the counter sales.
+        $online = (float) $onlineRows->sum(fn (Booking $booking) => (float) ($booking->down_payment ?? $booking->amount));
 
         $lineRows = SaleLine::query()
             ->join('sales', 'sales.id', '=', 'sale_lines.sale_id')
@@ -209,7 +212,7 @@ class ReportController extends Controller
                 continue;
             }
 
-            $amount = (float) $booking->amount;
+            $amount = (float) ($booking->down_payment ?? $booking->amount);
             $keys[$key]['online'] += $amount;
             $keys[$key]['total'] += $amount;
         }

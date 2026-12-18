@@ -73,7 +73,7 @@
                                             <span class="rn-tip-date">{{ $day['full'] }}</span>
                                             <strong class="rn-tip-total">₱{{ number_format($day['total'], 0) }}</strong>
                                             <div class="rn-tip-row"><span>Online bookings</span><span>₱{{ number_format($day['online'], 0) }}</span></div>
-                                            <div class="rn-tip-row"><span>Walk-ins</span><span>₱{{ number_format($day['walkins'], 0) }}</span></div>
+                                            <div class="rn-tip-row"><span>Court fees, counter</span><span>₱{{ number_format($day['walkins'], 0) }}</span></div>
                                             <div class="rn-tip-row"><span>Open play</span><span>₱{{ number_format($day['openPlay'], 0) }}</span></div>
                                             <div class="rn-tip-row"><span>Item sales</span><span>₱{{ number_format($day['items'], 0) }}</span></div>
                                             <div class="rn-tip-row"><span>Reschedule fees</span><span>₱{{ number_format($day['reschedule'], 0) }}</span></div>

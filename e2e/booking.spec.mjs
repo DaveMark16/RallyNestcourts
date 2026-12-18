@@ -27,8 +27,9 @@ async function bookSlot(page, { date, name, mobile, hours = 1 }) {
   await page.fill('input[name=name]', name);
   await page.fill('input[name=mobile]', mobile);
   await page.fill('input[name=email]', 'qa@example.com');
-  await page.check('input[name=agree]');
-  await page.getByRole('button', { name: 'Pay' }).click();
+  await page.getByRole('button', { name: /down payment/ }).click();
+  await page.check('#rn-agree');
+  await page.getByRole('button', { name: 'Agree and pay' }).click();
   await expect(page).toHaveURL(/\/book\/pay\/RN-/);
   return page.url().split('/').pop();
 }
@@ -41,10 +42,10 @@ test('@smoke guest books, pays with GCash, finds the booking, and the slot is ta
 
   await page.click('#tab-gcash');
   await page.fill('input[name=gcash_number]', mobile);
-  await page.getByRole('button', { name: 'Pay with GCash' }).click();
+  await page.getByRole('button', { name: /with GCash/ }).click();
   await expect(page).toHaveURL(new RegExp(`/book/confirmed/${ref}$`));
   await expect(page.locator('.rn-ref')).toHaveText(ref);
-  await expect(page.locator('.rn-badge')).toHaveText('Paid');
+  await expect(page.locator('.rn-badge')).toHaveText('Down payment paid');
   await expect(page.getByText('via GCash')).toBeVisible();
 
   // Find my booking is prefilled from this phone's session.
@@ -81,8 +82,8 @@ test('@smoke bank transfer, reschedule request, owner approves and the booking m
   await page.fill('input[name=account_name]', 'QA Bank');
   await page.fill('input[name=account_number]', '1234567890');
   await page.fill('input[name=reference_number]', 'TRX-QA-1');
-  await page.getByRole('button', { name: 'Pay by bank transfer' }).click();
-  await expect(page.locator('.rn-badge')).toHaveText('Paid');
+  await page.getByRole('button', { name: /by bank transfer/ }).click();
+  await expect(page.locator('.rn-badge')).toHaveText('Down payment paid');
   await expect(page.getByText('via Bank transfer')).toBeVisible();
 
   // Ask to move it to 8 PM two days later.
@@ -125,8 +126,8 @@ test('@smoke owner cancels a booking and the hour opens again', async ({ page, b
   const ref = await bookSlot(page, { date, name: 'QA Cancel', mobile: '09170000003' });
   await page.click('#tab-gcash');
   await page.fill('input[name=gcash_number]', '09170000003');
-  await page.getByRole('button', { name: 'Pay with GCash' }).click();
-  await expect(page.locator('.rn-badge')).toHaveText('Paid');
+  await page.getByRole('button', { name: /with GCash/ }).click();
+  await expect(page.locator('.rn-badge')).toHaveText('Down payment paid');
 
   const staff = await browser.newContext({ storageState: ownerState });
   const s = await staff.newPage();
@@ -138,6 +139,46 @@ test('@smoke owner cancels a booking and the hour opens again', async ({ page, b
 
   await page.goto(`/book?date=${date}`);
   await expect(page.locator('span.rn-slot.booked')).toHaveCount(0);
+});
+
+test('@smoke terms popup blocks payment until accepted, then staff collects the balance', async ({ page, browser }) => {
+  const date = day(9);
+  await page.goto(`/book?date=${date}`);
+  await page.locator('a.rn-slot.free').first().click();
+  await page.getByRole('link', { name: 'Continue' }).click();
+  await page.fill('input[name=name]', 'QA Terms');
+  await page.fill('input[name=mobile]', '09170000006');
+  await page.getByRole('button', { name: 'Pay ₱150.00 down payment' }).click();
+
+  const dialog = page.getByRole('dialog', { name: 'Booking terms' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('non-refundable');
+  await expect(dialog.getByRole('button', { name: 'Agree and pay' })).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Back' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/\/book\/details/);
+
+  await page.getByRole('button', { name: /down payment/ }).click();
+  await page.check('#rn-agree');
+  await page.getByRole('button', { name: 'Agree and pay' }).click();
+  await expect(page).toHaveURL(/\/book\/pay\/RN-/);
+  const ref = page.url().split('/').pop();
+  await page.click('#tab-gcash');
+  await page.fill('input[name=gcash_number]', '09170000006');
+  await page.getByRole('button', { name: 'Pay ₱150.00 with GCash' }).click();
+  await expect(page.getByText('Balance due at the counter')).toBeVisible();
+
+  const staff = await browser.newContext({ storageState: ownerState });
+  const s = await staff.newPage();
+  await s.goto(`/bookings?q=${ref}`);
+  await s.locator('tr', { hasText: ref }).getByRole('button', { name: 'Collect ₱150.00' }).click();
+  await expect(s).toHaveURL(/\/pos/);
+  await expect(s.getByText(`Balance ${ref}`)).toBeVisible();
+  await s.getByRole('button', { name: 'Complete sale' }).click();
+  await expect(s.getByRole('dialog', { name: /Invoice/ })).toBeVisible();
+  await s.goto(`/bookings?q=${ref}`);
+  await expect(s.locator('tr', { hasText: ref }).getByRole('button', { name: /Collect/ })).toHaveCount(0);
+  await staff.close();
 });
 
 test('@smoke a slot cannot be booked twice', async ({ page, browser }) => {
@@ -154,8 +195,9 @@ test('@smoke a slot cannot be booked twice', async ({ page, browser }) => {
 
   await b.fill('input[name=name]', 'QA Second');
   await b.fill('input[name=mobile]', '09170000005');
-  await b.check('input[name=agree]');
-  await b.getByRole('button', { name: 'Pay' }).click();
+  await b.getByRole('button', { name: /down payment/ }).click();
+  await b.check('#rn-agree');
+  await b.getByRole('button', { name: 'Agree and pay' }).click();
   await expect(b.getByText(/That slot was just booked|That slot is no longer free/)).toBeVisible();
   await expect(b).not.toHaveURL(/\/book\/pay\//);
   await b.goto(detailsUrl);
@@ -200,17 +242,18 @@ test('@smoke guest books separate hours on two courts and pays once', async ({ p
   await page.getByRole('link', { name: 'Continue' }).click();
   await page.fill('input[name=name]', 'QA Multi');
   await page.fill('input[name=mobile]', mobile);
-  await page.check('input[name=agree]');
-  await page.getByRole('button', { name: 'Pay' }).click();
+  await page.getByRole('button', { name: /down payment/ }).click();
+  await page.check('#rn-agree');
+  await page.getByRole('button', { name: 'Agree and pay' }).click();
   await expect(page).toHaveURL(/\/book\/pay\/RN-/);
   const ref = page.url().split('/').pop();
   await expect(page.getByText('₱900.00')).toBeVisible();
 
   await page.click('#tab-gcash');
   await page.fill('input[name=gcash_number]', mobile);
-  await page.getByRole('button', { name: 'Pay with GCash' }).click();
+  await page.getByRole('button', { name: /with GCash/ }).click();
   await expect(page).toHaveURL(new RegExp(`/book/confirmed/${ref}$`));
-  await expect(page.getByText('₱900.00 via GCash')).toBeVisible();
+  await expect(page.getByText('₱450.00 via GCash')).toBeVisible();
   await expect(page.getByText('9:00 PM to 10:00 PM')).toBeVisible();
 
   // Find my booking lists the other court booked with it.
@@ -248,8 +291,9 @@ test('@smoke one visitor cannot hold more than 12 unpaid hours', async ({ page }
     await page.goto(`/book/details?date=${date}&slots=${slots}`);
     await page.fill('input[name=name]', 'QA Hoarder');
     await page.fill('input[name=mobile]', '09170000008');
-    await page.check('input[name=agree]');
-    await page.getByRole('button', { name: 'Pay' }).click();
+    await page.getByRole('button', { name: /down payment/ }).click();
+    await page.check('#rn-agree');
+    await page.getByRole('button', { name: 'Agree and pay' }).click();
   };
   const six = (c) => [8, 9, 10, 11, 12, 13].map((h) => `${c}-${h}`).join(',');
 

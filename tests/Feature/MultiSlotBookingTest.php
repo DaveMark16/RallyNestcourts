@@ -99,7 +99,7 @@ it('marks every booking of the group paid with the simulator', function () {
 
     expect(Booking::query()->pluck('status')->unique()->all())->toBe(['paid'])
         ->and(Payment::query()->count())->toBe(1)
-        ->and((float) Payment::query()->value('amount'))->toBe(600.0);
+        ->and((float) Payment::query()->value('amount'))->toBe(300.0); // 50% down payment of 600
 });
 
 it('releases the whole group when the hold ends', function () {
@@ -130,16 +130,16 @@ describe('with Xendit', function () {
             ->assertRedirect('https://checkout-staging.xendit.co/web/inv_group');
 
         $this->callback = fn () => $this->postJson(route('webhooks.xendit'), [
-            'id' => 'inv_group', 'status' => 'PAID', 'amount' => 900, 'paid_amount' => 900,
+            'id' => 'inv_group', 'status' => 'PAID', 'amount' => 450, 'paid_amount' => 450,
             'payment_channel' => 'GCASH', 'currency' => 'PHP',
         ], ['x-callback-token' => 'cb_token_example']);
     });
 
-    it('sends one invoice for the group total and extends every hold', function () {
-        Http::assertSent(fn ($request) => (float) $request['amount'] === 900.0
+    it('sends one invoice for the group down payment and extends every hold', function () {
+        Http::assertSent(fn ($request) => (float) $request['amount'] === 450.0
             && str_contains($request['description'], 'Court 2'));
 
-        expect((float) Payment::query()->value('amount'))->toBe(900.0)
+        expect((float) Payment::query()->value('amount'))->toBe(450.0)
             ->and(Booking::query()->pluck('hold_expires_at')->every(fn ($at) => $at->gt(now()->addMinutes(20))))->toBeTrue();
     });
 

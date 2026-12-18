@@ -116,8 +116,18 @@
                 </div>
                 <div class="rn-kv">
                     <span>Status</span>
-                    <span>{{ $booking->status === 'paid' ? 'Paid' : ucfirst($booking->status) }}</span>
+                    <span>{{ $booking->status === 'paid' ? ($booking->balanceDue() > 0 ? 'Down payment paid' : 'Paid') : ucfirst($booking->status) }}</span>
                 </div>
+                @if ($booking->balanceDue() > 0)
+                    <div class="rn-kv">
+                        <span>Balance due</span>
+                        <span>₱{{ number_format($booking->balanceDue(), 2) }}</span>
+                    </div>
+                    <form method="POST" action="{{ route('pos.balance.add', $booking) }}">
+                        @csrf
+                        <button type="submit" class="rn-btn primary block">Collect ₱{{ number_format($booking->balanceDue(), 2) }} balance in POS</button>
+                    </form>
+                @endif
 
                 <h3>Move this booking</h3>
                 <p class="rn-note">

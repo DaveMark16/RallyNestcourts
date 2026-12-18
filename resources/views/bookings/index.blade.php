@@ -71,7 +71,15 @@
                                     {{ ucfirst($booking->status) }}
                                 </span>
                             </td>
-                            <td class="r">₱{{ number_format((float) $booking->amount, 2) }}</td>
+                            <td class="r">
+                                ₱{{ number_format((float) $booking->amount, 2) }}
+                                @if ($booking->balanceDue() > 0)
+                                    <form method="POST" action="{{ route('pos.balance.add', $booking) }}">
+                                        @csrf
+                                        <button type="submit" class="rn-btn sm" title="Add the unpaid balance to the POS">Collect ₱{{ number_format($booking->balanceDue(), 2) }}</button>
+                                    </form>
+                                @endif
+                            </td>
                             <td class="r">
                                 @if ($booking->status !== 'cancelled' && $booking->booking_date->gte(today()))
                                     <form method="POST" action="{{ route('bookings.cancel', $booking) }}"

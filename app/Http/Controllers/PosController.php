@@ -68,6 +68,30 @@ class PosController extends Controller
         return back();
     }
 
+    /**
+     * Put the unpaid balance of an online booking (the 50% left after the
+     * down payment) in the sale, once.
+     */
+    public function addBalance(Booking $booking): RedirectResponse
+    {
+        if ($booking->balanceDue() <= 0) {
+            return redirect()->route('pos.index')->withErrors(['cart' => 'Booking '.$booking->reference.' has no balance to collect.']);
+        }
+
+        $cart = session('pos_cart', []);
+
+        foreach ($cart as $line) {
+            if (! empty($line['balance']) && (int) $line['booking_id'] === $booking->id) {
+                return redirect()->route('pos.index');
+            }
+        }
+
+        $cart[] = ['kind' => 'court_fee', 'booking_id' => $booking->id, 'balance' => true, 'quantity' => 1];
+        session(['pos_cart' => $cart]);
+
+        return redirect()->route('pos.index');
+    }
+
     public function addItem(Request $request): RedirectResponse
     {
         $data = $request->validate([
@@ -206,7 +230,24 @@ class PosController extends Controller
                     ]);
                 }
 
-                if ($line['kind'] === 'court_fee' && $line['booking_id']) {
+                if ($line['kind'] === 'court_fee' && ! empty($line['balance'])) {
+                    $booking = Booking::query()->whereKey($line['booking_id'])->lockForUpdate()->first();
+
+                    // Another sale may have collected it since it was added.
+                    if (! $booking || abs($booking->balanceDue() - $line['line_total']) > 0.005) {
+                        throw ValidationException::withMessages([
+                            'cart' => 'The balance for '.($booking?->reference ?? 'this booking').' was already collected or changed. Remove it and add it again.',
+                        ]);
+                    }
+
+                    $booking->update(['balance_paid_at' => now()]);
+
+                    AuditLog::record('booking.balance_paid', $booking, [
+                        'reference' => $booking->reference,
+                        'amount' => $line['line_total'],
+                        'receipt_no' => $sale->receipt_no,
+                    ]);
+                } elseif ($line['kind'] === 'court_fee' && $line['booking_id']) {
                     $booking = Booking::query()->whereKey($line['booking_id'])->lockForUpdate()->first();
 
                     // The walk-in hold lasts 30 minutes. After that the slot is
@@ -295,6 +336,32 @@ class PosController extends Controller
                     'booking_id' => null,
                     'description' => $line['description'] ?? 'Reschedule fee',
                     'sub' => 'Reschedule fee',
+                    'quantity' => 1,
+                    'unit_price' => $unit,
+                    'line_total' => $unit,
+                    'rental' => false,
+                ];
+
+                continue;
+            }
+
+            if ($line['kind'] === 'court_fee' && ! empty($line['balance'])) {
+                $booking = Booking::query()->with('court')->find($line['booking_id']);
+
+                if (! $booking || $booking->balanceDue() <= 0) {
+                    continue;
+                }
+
+                $unit = $booking->balanceDue();
+
+                $lines[] = [
+                    'kind' => 'court_fee',
+                    'item_id' => null,
+                    'booking_id' => $booking->id,
+                    'balance' => true,
+                    'description' => 'Balance '.$booking->reference.' · '.($booking->court?->name ?? 'Court').' · '
+                        .$booking->booking_date->format('D, j M').' · '.hour_label($booking->start_hour),
+                    'sub' => 'Online booking balance (50%)',
                     'quantity' => 1,
                     'unit_price' => $unit,
                     'line_total' => $unit,

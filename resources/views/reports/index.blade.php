@@ -137,7 +137,7 @@
                 <span class="rn-note">Paid online</span>
             </div>
             <div class="rn-kpi">
-                <span class="rn-label">Walk-in court fees</span>
+                <span class="rn-label">Court fees at the counter</span>
                 <span class="rn-value">₱{{ number_format($courtFees, 0) }}</span>
                 <span class="rn-note">Cash and e-wallet</span>
             </div>
@@ -188,7 +188,7 @@
                                         <span class="rn-tip-date">{{ $point['full'] }}</span>
                                         <strong class="rn-tip-total">₱{{ number_format($point['total'], 0) }}</strong>
                                         <div class="rn-tip-row"><span>Online bookings</span><span>₱{{ number_format($point['online'], 0) }}</span></div>
-                                        <div class="rn-tip-row"><span>Walk-ins</span><span>₱{{ number_format($point['walkins'], 0) }}</span></div>
+                                        <div class="rn-tip-row"><span>Court fees, counter</span><span>₱{{ number_format($point['walkins'], 0) }}</span></div>
                                         <div class="rn-tip-row"><span>Open play</span><span>₱{{ number_format($point['openPlay'], 0) }}</span></div>
                                         <div class="rn-tip-row"><span>Item sales</span><span>₱{{ number_format($point['items'], 0) }}</span></div>
                                         <div class="rn-tip-row"><span>Reschedule fees</span><span>₱{{ number_format($point['reschedule'], 0) }}</span></div>
@@ -219,7 +219,7 @@
                         <tr>
                             <th>Date</th>
                             <th class="r">Online bookings</th>
-                            <th class="r">Walk-ins</th>
+                            <th class="r">Counter court fees</th>
                             <th class="r">Open play</th>
                             <th class="r">Item sales</th>
                             <th class="r">Reschedule fees</th>
@@ -291,7 +291,7 @@
                     <span>₱{{ number_format($online, 2) }}</span>
                 </div>
                 <div class="rn-kv">
-                    <span>Walk-in court fees</span>
+                    <span>Court fees at the counter</span>
                     <span>₱{{ number_format($courtFees, 2) }}</span>
                 </div>
                 <div class="rn-kv">

@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Services\Availability;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
@@ -111,9 +112,10 @@ class DashboardController extends Controller
             ->where('source', 'online')
             ->whereNotNull('paid_at')
             ->whereBetween('paid_at', [$from, $to])
-            ->get(['paid_at', 'amount'])
+            ->get(['paid_at', 'amount', 'down_payment'])
             ->groupBy(fn (Booking $booking) => $booking->paid_at->toDateString())
-            ->map(fn ($rows) => (float) $rows->sum('amount'));
+            // Only what was paid online; balances collected at the counter are in the counter sales.
+            ->map(fn ($rows) => (float) $rows->sum(fn (Booking $booking) => $booking->down_payment ?? $booking->amount));
 
         $days = collect(range(13, 0))->map(function (int $back) use ($today, $lines, $online) {
             $day = $today->copy()->subDays($back);
@@ -147,7 +149,7 @@ class DashboardController extends Controller
                 ->where('source', 'online')
                 ->whereNotNull('paid_at')
                 ->whereBetween('paid_at', [$prevFrom, $prevTo])
-                ->sum('amount');
+                ->sum(DB::raw('coalesce(down_payment, amount)'));
 
         $total = (float) $days->sum('total');
         $change = $before > 0 ? (int) round(($total - $before) / $before * 100) : null;

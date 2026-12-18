@@ -128,7 +128,7 @@ class CustomerBookingController extends Controller
             'buyer_tin.regex' => 'Enter the TIN as 000-000-000 or 000-000-000-00000.',
             'buyer_tin.required_with' => 'Add the TIN too, or clear the business address.',
             'buyer_address.required_with' => 'Add the registered address too, or clear the TIN.',
-            'agree.accepted' => 'Please agree to the booking and rain policy.',
+            'agree.accepted' => 'Please read and accept the booking terms.',
         ]);
 
         $date = Carbon::parse($data['date'])->startOfDay();
@@ -241,7 +241,7 @@ class CustomerBookingController extends Controller
         Payment::create([
             'booking_id' => $booking->id,
             'provider' => 'xendit',
-            'amount' => $group->sum('amount'),
+            'amount' => Booking::downPaymentTotal($group),
             'status' => 'pending',
             'provider_reference' => $checkout['id'],
         ]);
@@ -319,11 +319,12 @@ class CustomerBookingController extends Controller
                     'payment_method' => $method,
                     'paid_at' => now(),
                     'hold_expires_at' => null,
+                    'down_payment' => Booking::downPaymentFor($one->amount),
                 ]);
 
                 AuditLog::record('booking.paid', $one, [
                     'reference' => $one->reference,
-                    'amount' => (float) $one->amount,
+                    'amount' => Booking::downPaymentFor($one->amount),
                     'provider' => 'simulated',
                 ]);
             }
@@ -332,7 +333,7 @@ class CustomerBookingController extends Controller
                 'booking_id' => $booking->id,
                 'provider' => 'simulated',
                 'method' => $method,
-                'amount' => $group->sum('amount'),
+                'amount' => Booking::downPaymentTotal($group),
                 'status' => 'paid',
                 'provider_reference' => $providerReference,
                 'paid_at' => now(),

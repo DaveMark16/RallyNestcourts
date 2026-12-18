@@ -21,13 +21,16 @@ class InvoiceMail extends Mailable
     {
         $group = $this->booking->group()->load('court');
         $setting = Setting::current();
-        $total = (float) $group->sum('amount');
+        // What was paid online: the down payment, or the full amount for older bookings.
+        $total = (float) $group->sum(fn (Booking $one) => $one->down_payment ?? $one->amount);
+        $balance = (float) $group->sum(fn (Booking $one) => $one->balanceDue());
 
         return new Content(view: 'emails.invoice', with: [
             'booking' => $this->booking,
             'group' => $group,
             'setting' => $setting,
             'total' => $total,
+            'balance' => $balance,
             'vat' => $setting->vatBreakdown($total),
             'rate' => (float) $setting->court_rate,
         ]);
