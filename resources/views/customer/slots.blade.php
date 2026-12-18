@@ -6,7 +6,7 @@
         'slots' => implode(',', in_array($courtId.'-'.$hour, $pickKeys, true)
             ? array_diff($pickKeys, [$courtId.'-'.$hour])
             : [...$pickKeys, $courtId.'-'.$hour]),
-    ]));
+    ])).'#h-'.$hour;
     $full = count($picks) >= $maxHours;
 @endphp
 
@@ -39,7 +39,9 @@
         <span class="rn-badge green">Your pick</span>
     </div>
 
-    <table class="rn-grid">
+    <p class="rn-note">Tap the hours you want, on any court, up to {{ $maxHours }}. Tap a picked hour again to remove it.</p>
+
+    <table class="rn-grid rn-slots">
         <thead>
             <tr>
                 <th>Time</th>
@@ -50,7 +52,7 @@
         </thead>
         <tbody>
             @foreach ($hours as $hour)
-                <tr>
+                <tr id="h-{{ $hour }}">
                     <th>{{ hour_label($hour) }}</th>
                     @foreach ($courts as $court)
                         @php $cell = $grid[$court->id][$hour]; @endphp
@@ -58,7 +60,7 @@
                             @if (in_array($court->id.'-'.$hour, $pickKeys, true))
                                 <a class="rn-slot sel" href="{{ $toggle($court->id, $hour) }}" aria-label="Remove {{ $court->name }} {{ hour_label($hour) }}">Selected</a>
                             @elseif ($cell['state'] === 'free' && $full)
-                                <span class="rn-slot free" title="You can book up to {{ $maxHours }} hours at once">Available</span>
+                                <span class="rn-slot free capped" aria-disabled="true" title="You can book up to {{ $maxHours }} hours at once">Available</span>
                             @elseif ($cell['state'] === 'free')
                                 <a class="rn-slot free" href="{{ $toggle($court->id, $hour) }}">Available</a>
                             @elseif ($cell['state'] === 'booked')
@@ -79,23 +81,24 @@
 
     <div class="rn-pick">
         @if ($picks)
-            @foreach ($runs as $run)
-                <div class="rn-kv">
-                    <span>{{ $courts->firstWhere('id', $run['court_id'])?->name }} · {{ hour_label($run['start_hour']) }} to {{ hour_label($run['start_hour'] + $run['hours']) }}</span>
-                    <span>{{ $run['hours'] }} {{ $run['hours'] === 1 ? 'hr' : 'hrs' }}</span>
-                </div>
-            @endforeach
-            <div class="rn-kv">
-                <span>Total</span>
-                <span>₱{{ number_format($total, 2) }}</span>
+            <ul class="rn-pick-list">
+                @foreach ($runs as $run)
+                    <li>
+                        <span>{{ $courts->firstWhere('id', $run['court_id'])?->name }} · {{ hour_label($run['start_hour']) }} to {{ hour_label($run['start_hour'] + $run['hours']) }}</span>
+                        <span>{{ $run['hours'] }} {{ $run['hours'] === 1 ? 'hr' : 'hrs' }}</span>
+                    </li>
+                @endforeach
+            </ul>
+            <div class="rn-pick-go">
+                <span class="rn-pick-total">₱{{ number_format($total, 2) }}<small>{{ count($picks) }} {{ count($picks) === 1 ? 'hr' : 'hrs' }}{{ $full ? ' · max reached' : '' }}</small></span>
+                <a class="rn-btn primary"
+                   href="{{ route('booking.details', ['date' => $date->toDateString(), 'slots' => implode(',', $pickKeys)]) }}">Continue</a>
             </div>
-
-            <a class="rn-btn primary full"
-               href="{{ route('booking.details', ['date' => $date->toDateString(), 'slots' => implode(',', $pickKeys)]) }}">Continue</a>
-            <p class="rn-note">Tap more hours to add them, on any court, up to {{ $maxHours }}. Tap a selected hour to remove it.</p>
         @else
-            <p class="rn-note">Tap one or more hours, on any court. You pay for them together.</p>
-            <button type="button" class="rn-btn primary full" disabled>Continue</button>
+            <div class="rn-pick-go">
+                <span class="rn-pick-total muted">No hours picked</span>
+                <button type="button" class="rn-btn primary" disabled>Continue</button>
+            </div>
         @endif
     </div>
 </x-customer-layout>

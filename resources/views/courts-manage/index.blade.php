@@ -7,10 +7,6 @@
         <span class="rn-badge">Owner only</span>
     </div>
 
-    @if (session('status'))
-        <div class="rn-flash">{{ session('status') }}</div>
-    @endif
-
     <div class="rn-split">
         <div class="rn-card">
             <h3>Courts</h3>
