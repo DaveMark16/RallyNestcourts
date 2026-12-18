@@ -7,10 +7,6 @@
         <span class="rn-badge">Owner only</span>
     </div>
 
-    @if (session('status'))
-        <div class="rn-flash">{{ session('status') }}</div>
-    @endif
-
     @if ($errors->has('role'))
         <div class="rn-err">{{ $errors->first('role') }}</div>
     @endif

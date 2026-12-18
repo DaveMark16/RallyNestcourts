@@ -7,13 +7,15 @@
             <span>Reference</span>
             <span class="rn-ref">{{ $booking->reference }}</span>
         </div>
-        <div class="rn-kv">
-            <span>{{ $booking->court?->name }}</span>
-            <span>{{ $booking->booking_date->format('D j M') }} · {{ hour_label($booking->start_hour) }} to {{ hour_label($booking->start_hour + $booking->hours) }}</span>
-        </div>
+        @foreach ($group as $one)
+            <div class="rn-kv">
+                <span>{{ $one->court?->name }}</span>
+                <span>{{ $one->booking_date->format('D j M') }} · {{ hour_label($one->start_hour) }} to {{ hour_label($one->endsAtHour()) }}</span>
+            </div>
+        @endforeach
         <div class="rn-kv">
             <span>Total</span>
-            <span>₱{{ number_format((float) $booking->amount, 2) }}</span>
+            <span>₱{{ number_format((float) $group->sum('amount'), 2) }}</span>
         </div>
     </div>
 

@@ -46,7 +46,9 @@ class XenditWebhookController extends Controller
                 return;
             }
 
-            $booking = Booking::query()->whereKey($payment->booking_id)->lockForUpdate()->first();
+            $booking = Booking::query()->whereKey($payment->booking_id)->first();
+            // Every booking paid by this invoice: one, or a group made in one checkout.
+            $group = $booking?->group(lock: true) ?? collect();
 
             // Xendit fixes the invoice amount, so less than the booking means a tampered or partial payment.
             if ($amount > 0 && $amount < round((float) $payment->amount, 2)) {
@@ -68,7 +70,7 @@ class XenditWebhookController extends Controller
                 'paid_at' => now(),
             ]);
 
-            if ($booking && $booking->status === 'paid') {
+            if ($group->isNotEmpty() && $group->every(fn (Booking $one) => $one->status === 'paid')) {
                 AuditLog::record('booking.paid_twice', $booking, [
                     'reference' => $booking->reference,
                     'invoice' => $invoiceId,
@@ -80,12 +82,14 @@ class XenditWebhookController extends Controller
             }
 
             // The hold may have run out while the customer paid. Keep the
-            // booking only if nobody else has taken the slot since.
-            $slotStillOurs = $booking
-                && in_array($booking->status, ['pending', 'cancelled'], true)
-                && $availability->isFree($booking->court_id, $booking->booking_date, $booking->start_hour, $booking->hours, $booking->id);
+            // bookings only if nobody else has taken any of the slots since:
+            // all of them or none, since the customer paid for all.
+            $slotsStillOurs = $group->isNotEmpty() && $group->every(
+                fn (Booking $one) => in_array($one->status, ['pending', 'cancelled'], true)
+                    && $availability->isFree($one->court_id, $one->booking_date, $one->start_hour, $one->hours, $one->id)
+            );
 
-            if (! $slotStillOurs) {
+            if (! $slotsStillOurs) {
                 AuditLog::record('booking.payment_conflict', $booking ?? $payment, [
                     'reference' => $booking?->reference,
                     'invoice' => $invoiceId,
@@ -96,19 +100,21 @@ class XenditWebhookController extends Controller
                 return;
             }
 
-            $booking->update([
-                'status' => 'paid',
-                'payment_method' => $method,
-                'paid_at' => now(),
-                'hold_expires_at' => null,
-            ]);
+            foreach ($group as $one) {
+                $one->update([
+                    'status' => 'paid',
+                    'payment_method' => $method,
+                    'paid_at' => now(),
+                    'hold_expires_at' => null,
+                ]);
 
-            AuditLog::record('booking.paid', $booking, [
-                'reference' => $booking->reference,
-                'amount' => $amount,
-                'provider' => 'xendit',
-                'method' => $method,
-            ]);
+                AuditLog::record('booking.paid', $one, [
+                    'reference' => $one->reference,
+                    'amount' => (float) $one->amount,
+                    'provider' => 'xendit',
+                    'method' => $method,
+                ]);
+            }
         });
 
         return response('OK', 200);

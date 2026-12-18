@@ -11,10 +11,6 @@
         </div>
     </div>
 
-    @if (session('status'))
-        <div class="rn-flash">{{ session('status') }}</div>
-    @endif
-
     @if ($errors->any())
         <div class="rn-err">
             @foreach ($errors->all() as $error)

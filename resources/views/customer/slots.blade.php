@@ -1,6 +1,13 @@
 @php
-    $selectedCourt = $selected ? $courts->firstWhere('id', $selected['court_id']) : null;
-    $selectedRange = $selected ? range($selected['hour'], $selected['hour'] + $picked - 1) : [];
+    $pickKeys = array_map(fn (array $pick) => $pick[0].'-'.$pick[1], $picks);
+    // The page link with one hour added to the picks, or taken out.
+    $toggle = fn (int $courtId, int $hour) => route('booking.slots', array_filter([
+        'date' => $date->toDateString(),
+        'slots' => implode(',', in_array($courtId.'-'.$hour, $pickKeys, true)
+            ? array_diff($pickKeys, [$courtId.'-'.$hour])
+            : [...$pickKeys, $courtId.'-'.$hour]),
+    ])).'#h-'.$hour;
+    $full = count($picks) >= $maxHours;
 @endphp
 
 <x-customer-layout :title="__('Choose a slot')" :back="route('home')">
@@ -32,7 +39,9 @@
         <span class="rn-badge green">Your pick</span>
     </div>
 
-    <table class="rn-grid">
+    <p class="rn-note">Tap the hours you want, on any court, up to {{ $maxHours }}. Tap a picked hour again to remove it.</p>
+
+    <table class="rn-grid rn-slots">
         <thead>
             <tr>
                 <th>Time</th>
@@ -43,24 +52,17 @@
         </thead>
         <tbody>
             @foreach ($hours as $hour)
-                <tr>
+                <tr id="h-{{ $hour }}">
                     <th>{{ hour_label($hour) }}</th>
                     @foreach ($courts as $court)
                         @php $cell = $grid[$court->id][$hour]; @endphp
                         <td>
-                            @if ($selected && $selected['court_id'] === $court->id && in_array($hour, $selectedRange, true))
-                                <span class="rn-slot sel">Selected</span>
+                            @if (in_array($court->id.'-'.$hour, $pickKeys, true))
+                                <a class="rn-slot sel" href="{{ $toggle($court->id, $hour) }}" aria-label="Remove {{ $court->name }} {{ hour_label($hour) }}">Selected</a>
+                            @elseif ($cell['state'] === 'free' && $full)
+                                <span class="rn-slot free capped" aria-disabled="true" title="You can book up to {{ $maxHours }} hours at once">Available</span>
                             @elseif ($cell['state'] === 'free')
-                                @php
-                                    // Tap the next hour of the same court to keep the pick going.
-                                    $extend = $selected
-                                        && $selected['court_id'] === $court->id
-                                        && $hour === $selected['hour'] + $picked
-                                        && $picked < $maxHours;
-                                    $nextHours = $extend ? $picked + 1 : 1;
-                                @endphp
-                                <a class="rn-slot free"
-                                   href="{{ route('booking.slots', ['date' => $date->toDateString(), 'court' => $court->id, 'hour' => $hour, 'hours' => $nextHours]) }}">Available</a>
+                                <a class="rn-slot free" href="{{ $toggle($court->id, $hour) }}">Available</a>
                             @elseif ($cell['state'] === 'booked')
                                 <span class="rn-slot booked">Booked</span>
                             @elseif ($cell['state'] === 'openplay')
@@ -78,17 +80,25 @@
     </table>
 
     <div class="rn-pick">
-        @if ($selected)
-            <div class="rn-kv">
-                <span>{{ $selectedCourt?->name }} · {{ hour_label($selected['hour']) }} to {{ hour_label($selected['hour'] + $picked) }}</span>
-                <span>{{ $picked }} {{ $picked === 1 ? 'hr' : 'hrs' }}</span>
+        @if ($picks)
+            <ul class="rn-pick-list">
+                @foreach ($runs as $run)
+                    <li>
+                        <span>{{ $courts->firstWhere('id', $run['court_id'])?->name }} · {{ hour_label($run['start_hour']) }} to {{ hour_label($run['start_hour'] + $run['hours']) }}</span>
+                        <span>{{ $run['hours'] }} {{ $run['hours'] === 1 ? 'hr' : 'hrs' }}</span>
+                    </li>
+                @endforeach
+            </ul>
+            <div class="rn-pick-go">
+                <span class="rn-pick-total">₱{{ number_format($total, 2) }}<small>{{ count($picks) }} {{ count($picks) === 1 ? 'hr' : 'hrs' }}{{ $full ? ' · max reached' : '' }}</small></span>
+                <a class="rn-btn primary"
+                   href="{{ route('booking.details', ['date' => $date->toDateString(), 'slots' => implode(',', $pickKeys)]) }}">Continue</a>
             </div>
-
-            <a class="rn-btn primary full"
-               href="{{ route('booking.details', ['court_id' => $selected['court_id'], 'date' => $date->toDateString(), 'start_hour' => $selected['hour'], 'hours' => $picked]) }}">Continue</a>
         @else
-            <p class="rn-note">Tap one or more hours next to each other on one court.</p>
-            <button type="button" class="rn-btn primary full" disabled>Continue</button>
+            <div class="rn-pick-go">
+                <span class="rn-pick-total muted">No hours picked</span>
+                <button type="button" class="rn-btn primary" disabled>Continue</button>
+            </div>
         @endif
     </div>
 </x-customer-layout>

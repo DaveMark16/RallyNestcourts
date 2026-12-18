@@ -1,8 +1,4 @@
-@php
-    $endHour = $startHour + $hours;
-@endphp
-
-<x-customer-layout :title="__('Your details')" :back="route('booking.slots', ['date' => $date->toDateString(), 'court' => $court->id, 'hour' => $startHour, 'hours' => $hours])">
+<x-customer-layout :title="__('Your details')" :back="route('booking.slots', ['date' => $date->toDateString(), 'slots' => $slots])">
     <div class="rn-steps">
         <span class="done">1 Slot</span>
         <span class="on">2 Details</span>
@@ -15,10 +11,8 @@
 
     <form method="POST" action="{{ route('booking.store') }}" class="rn-form">
         @csrf
-        <input type="hidden" name="court_id" value="{{ $court->id }}">
         <input type="hidden" name="date" value="{{ $date->toDateString() }}">
-        <input type="hidden" name="start_hour" value="{{ $startHour }}">
-        <input type="hidden" name="hours" value="{{ $hours }}">
+        <input type="hidden" name="slots" value="{{ $slots }}">
 
         <label class="rn-field">Full name
             <input type="text" name="name" value="{{ old('name') }}" maxlength="100" placeholder="Juan Dela Cruz" required>
@@ -41,14 +35,12 @@
                 <span>Date</span>
                 <span>{{ $date->format('D, j M Y') }}</span>
             </div>
-            <div class="rn-kv">
-                <span>Court</span>
-                <span><x-court-mark />{{ $court->name }}</span>
-            </div>
-            <div class="rn-kv">
-                <span>Time</span>
-                <span>{{ hour_label($startHour) }} to {{ hour_label($endHour) }}</span>
-            </div>
+            @foreach ($runs as $run)
+                <div class="rn-kv">
+                    <span><x-court-mark />{{ $run['court']->name }}</span>
+                    <span>{{ hour_label($run['start_hour']) }} to {{ hour_label($run['start_hour'] + $run['hours']) }}</span>
+                </div>
+            @endforeach
             <div class="rn-kv">
                 <span>Rate</span>
                 <span>{{ $hours }} hr × ₱{{ number_format((float) $setting->court_rate) }}</span>

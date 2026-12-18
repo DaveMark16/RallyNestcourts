@@ -16,12 +16,16 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class CustomerBookingController extends Controller
 {
     /** Digits with an optional leading +, spaces or dashes: 09XX XXX XXXX or +63 9XX XXX XXXX. */
     public const MOBILE_FORMAT = 'regex:/^\\+?[0-9][0-9 \\-]{6,18}$/';
+
+    /** Most hours one customer can hold in one checkout, across courts. */
+    public const MAX_HOURS = 6;
 
     /** How far ahead a customer can book or ask to move a booking. */
     public const LAST_BOOKABLE = 'today +90 days';
@@ -35,8 +39,9 @@ class CustomerBookingController extends Controller
     }
 
     /**
-     * The customer picks a date and a free hour. The chosen slot comes back
-     * as query parameters, so the page needs no JavaScript.
+     * The customer taps free hours to pick them, on any court, and taps again
+     * to drop one. The picks travel in the URL (slots=1-18,1-19,2-21), so the
+     * page needs no JavaScript.
      */
     public function slots(Request $request, Availability $availability): View
     {
@@ -44,25 +49,21 @@ class CustomerBookingController extends Controller
 
         $data = $availability->forDate($date);
 
-        $selection = $availability->selection(
-            $data,
-            $request->filled('court') ? (int) $request->input('court') : null,
-            $request->filled('hour') ? (int) $request->input('hour') : null,
-            limit: 4,
-        );
-
-        // The customer taps a free hour, then taps the next free hours to make
-        // one booking. The count can never pass the free hours in a row.
-        $picked = max(1, (int) $request->input('hours', 1));
+        // Quietly drop picks that are no longer free, or past the cap.
+        $picks = array_slice(array_values(array_filter(
+            self::picks($request),
+            fn (array $pick) => ($data['grid'][$pick[0]][$pick[1]]['state'] ?? null) === 'free',
+        )), 0, self::MAX_HOURS);
 
         return view('customer.slots', [
             'date' => $date,
             'courts' => $data['courts'],
             'hours' => $data['hours'],
             'grid' => $data['grid'],
-            'selected' => $selection['selected'],
-            'picked' => min($picked, $selection['maxHours']),
-            'maxHours' => $selection['maxHours'],
+            'picks' => $picks,
+            'runs' => self::runs($picks),
+            'maxHours' => self::MAX_HOURS,
+            'total' => $availability->priceFor(count($picks)),
             'setting' => $availability->setting(),
             'days' => collect(range(0, 6))->map(fn (int $offset) => today()->addDays($offset)),
         ]);
@@ -71,28 +72,30 @@ class CustomerBookingController extends Controller
     public function details(Request $request, Availability $availability): View|RedirectResponse
     {
         $data = $request->validate([
-            'court_id' => ['required', 'integer', 'exists:courts,id'],
             'date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today', 'before_or_equal:'.self::LAST_BOOKABLE],
-            'start_hour' => ['required', 'integer', 'min:0', 'max:23'],
-            'hours' => ['required', 'integer', 'min:1', 'max:4'],
         ]);
 
         $date = Carbon::parse($data['date'])->startOfDay();
-        $court = Court::query()->find($data['court_id']);
+        $runs = $this->validatedRuns($request);
 
-        if (! $court || ! $availability->isFree((int) $data['court_id'], $date, (int) $data['start_hour'], (int) $data['hours'])) {
-            return redirect()
-                ->route('booking.slots', ['date' => $date->toDateString()])
-                ->withErrors(['slot' => 'That slot is no longer free. Please pick another one.']);
+        foreach ($runs as $run) {
+            if (! $availability->isFree($run['court_id'], $date, $run['start_hour'], $run['hours'])) {
+                return redirect()
+                    ->route('booking.slots', ['date' => $date->toDateString()])
+                    ->withErrors(['slot' => 'That slot is no longer free. Please pick another one.']);
+            }
         }
 
+        $courts = Court::query()->whereIn('id', array_column($runs, 'court_id'))->get()->keyBy('id');
+        $hours = array_sum(array_column($runs, 'hours'));
+
         return view('customer.details', [
-            'court' => $court,
             'date' => $date,
-            'startHour' => (int) $data['start_hour'],
-            'hours' => (int) $data['hours'],
+            'runs' => array_map(fn (array $run) => $run + ['court' => $courts[$run['court_id']]], $runs),
+            'slots' => self::slotsParam($runs),
+            'hours' => $hours,
             'setting' => $availability->setting(),
-            'total' => $availability->priceFor((int) $data['hours']),
+            'total' => $availability->priceFor($hours),
         ]);
     }
 
@@ -103,10 +106,7 @@ class CustomerBookingController extends Controller
     public function store(Request $request, Availability $availability, Booker $booker): RedirectResponse
     {
         $data = $request->validate([
-            'court_id' => ['required', 'integer', 'exists:courts,id'],
             'date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today', 'before_or_equal:'.self::LAST_BOOKABLE],
-            'start_hour' => ['required', 'integer', 'min:0', 'max:23'],
-            'hours' => ['required', 'integer', 'min:1', 'max:4'],
             'name' => ['required', 'string', 'max:100'],
             'mobile' => ['required', 'string', 'max:20', self::MOBILE_FORMAT],
             'email' => ['nullable', 'email', 'max:150'],
@@ -117,37 +117,40 @@ class CustomerBookingController extends Controller
 
         $date = Carbon::parse($data['date'])->startOfDay();
 
-        $booking = $booker->create(
-            (int) $data['court_id'],
+        $bookings = $booker->createGroup(
             $date,
-            (int) $data['start_hour'],
-            (int) $data['hours'],
+            $this->validatedRuns($request),
             [
                 'customer_name' => $data['name'],
                 'customer_mobile' => $data['mobile'],
                 'customer_email' => $data['email'] ?? null,
                 'source' => 'online',
                 'status' => 'pending',
-                'amount' => $availability->priceFor((int) $data['hours']),
                 'hold_expires_at' => now()->addMinutes(15),
             ],
             'RN',
         );
 
-        if (! $booking) {
+        if (! $bookings) {
             return back()
                 ->withInput()
                 ->withErrors(['slot' => 'That slot was just booked. Please pick another time.']);
         }
 
-        AuditLog::record('booking.created', $booking, [
-            'reference' => $booking->reference,
-            'court_id' => $booking->court_id,
-            'date' => $booking->booking_date->toDateString(),
-            'start_hour' => $booking->start_hour,
-            'hours' => $booking->hours,
-            'amount' => (float) $booking->amount,
-        ]);
+        foreach ($bookings as $one) {
+            AuditLog::record('booking.created', $one, [
+                'reference' => $one->reference,
+                'group_reference' => $one->group_reference,
+                'court_id' => $one->court_id,
+                'date' => $one->booking_date->toDateString(),
+                'start_hour' => $one->start_hour,
+                'hours' => $one->hours,
+                'amount' => (float) $one->amount,
+            ]);
+        }
+
+        // The first booking stands for the group on the pay and confirmed pages.
+        $booking = $bookings->first();
 
         self::rememberOwnBooking($booking);
 
@@ -167,7 +170,8 @@ class CustomerBookingController extends Controller
         }
 
         return view('customer.pay', [
-            'booking' => $booking->load('court'),
+            'booking' => $booking,
+            'group' => $booking->group()->load('court'),
             'xendit' => $xendit->enabled(),
             'simulated' => (bool) config('services.payments.simulate'),
             'checkoutStarted' => $booking->payments()->where('status', 'pending')->exists(),
@@ -188,14 +192,16 @@ class CustomerBookingController extends Controller
             return redirect()->route('booking.confirmed', $booking->reference);
         }
 
-        if ($booking->status !== 'pending' || ($booking->hold_expires_at && $booking->hold_expires_at->isPast())) {
+        $group = $booking->group();
+
+        if (! self::holdIsLive($group)) {
             return redirect()
                 ->route('booking.slots', ['date' => $booking->booking_date->toDateString()])
                 ->withErrors(['slot' => 'Your 15-minute hold ended before payment. Please book the slot again.']);
         }
 
         try {
-            $checkout = $xendit->createInvoice($booking);
+            $checkout = $xendit->createInvoice($booking, $group);
         } catch (\Throwable $e) {
             report($e);
 
@@ -205,13 +211,13 @@ class CustomerBookingController extends Controller
         Payment::create([
             'booking_id' => $booking->id,
             'provider' => 'xendit',
-            'amount' => $booking->amount,
+            'amount' => $group->sum('amount'),
             'status' => 'pending',
             'provider_reference' => $checkout['id'],
         ]);
 
         // Give the customer time to finish on Xendit's page.
-        $booking->update(['hold_expires_at' => now()->addMinutes(30)]);
+        Booking::query()->whereKey($group->modelKeys())->update(['hold_expires_at' => now()->addMinutes(30)]);
 
         return redirect()->away($checkout['url']);
     }
@@ -264,38 +270,39 @@ class CustomerBookingController extends Controller
         abort_unless(config('services.payments.simulate'), 404);
 
         $paid = DB::transaction(function () use ($booking, $method, $providerReference) {
-            $booking = Booking::query()->whereKey($booking->getKey())->lockForUpdate()->first();
+            $group = $booking->group(lock: true);
 
-            if ($booking->status === 'paid') {
+            if ($group->every(fn (Booking $one) => $one->status === 'paid')) {
                 return true;
             }
 
-            if ($booking->status !== 'pending'
-                || ($booking->hold_expires_at && $booking->hold_expires_at->isPast())) {
+            if (! self::holdIsLive($group)) {
                 return false;
             }
 
-            $booking->update([
-                'status' => 'paid',
-                'payment_method' => $method,
-                'paid_at' => now(),
-                'hold_expires_at' => null,
-            ]);
+            foreach ($group as $one) {
+                $one->update([
+                    'status' => 'paid',
+                    'payment_method' => $method,
+                    'paid_at' => now(),
+                    'hold_expires_at' => null,
+                ]);
+
+                AuditLog::record('booking.paid', $one, [
+                    'reference' => $one->reference,
+                    'amount' => (float) $one->amount,
+                    'provider' => 'simulated',
+                ]);
+            }
 
             Payment::create([
                 'booking_id' => $booking->id,
                 'provider' => 'simulated',
                 'method' => $method,
-                'amount' => $booking->amount,
+                'amount' => $group->sum('amount'),
                 'status' => 'paid',
                 'provider_reference' => $providerReference,
                 'paid_at' => now(),
-            ]);
-
-            AuditLog::record('booking.paid', $booking, [
-                'reference' => $booking->reference,
-                'amount' => (float) $booking->amount,
-                'provider' => 'simulated',
             ]);
 
             return true;
@@ -322,7 +329,8 @@ class CustomerBookingController extends Controller
         ]]);
 
         return view('customer.confirmed', [
-            'booking' => $booking->load('court'),
+            'booking' => $booking,
+            'group' => $booking->group()->load('court'),
         ]);
     }
 
@@ -403,6 +411,120 @@ class CustomerBookingController extends Controller
     public static function ensureOwnBooking(Booking $booking): void
     {
         abort_unless(in_array($booking->reference, session('own_bookings', []), true), 404);
+    }
+
+    /**
+     * True while every booking of the group is pending and still held.
+     *
+     * @param  iterable<Booking>  $group
+     */
+    public static function holdIsLive(iterable $group): bool
+    {
+        foreach ($group as $one) {
+            if ($one->status !== 'pending' || ($one->hold_expires_at && $one->hold_expires_at->isPast())) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * The hours picked, as [court id, hour] pairs sorted by court then hour.
+     * Read from slots=1-18,1-19,2-21, or from the older single-range fields
+     * court_id, start_hour and hours.
+     *
+     * @return list<array{0: int, 1: int}>
+     */
+    public static function picks(Request $request): array
+    {
+        $picks = [];
+
+        if ($request->filled('slots')) {
+            foreach (explode(',', (string) $request->input('slots')) as $pair) {
+                if (preg_match('/^(\d{1,9})-(\d{1,2})$/', trim($pair), $m)) {
+                    $picks[$m[1].'-'.$m[2]] = [(int) $m[1], (int) $m[2]];
+                }
+            }
+        } elseif ($request->filled(['court_id', 'start_hour', 'hours'])) {
+            $start = (int) $request->input('start_hour');
+            $hours = min(24, max(0, (int) $request->input('hours')));
+
+            for ($h = $start; $h < $start + $hours; $h++) {
+                $picks[] = [(int) $request->input('court_id'), $h];
+            }
+        }
+
+        $picks = array_values($picks);
+        usort($picks, fn (array $a, array $b) => $a <=> $b);
+
+        return $picks;
+    }
+
+    /**
+     * Join picks into runs: one court and back-to-back hours each.
+     *
+     * @param  list<array{0: int, 1: int}>  $picks  sorted, as picks() returns them
+     * @return list<array{court_id: int, start_hour: int, hours: int}>
+     */
+    public static function runs(array $picks): array
+    {
+        $runs = [];
+
+        foreach ($picks as [$court, $hour]) {
+            $last = array_key_last($runs);
+
+            if ($last !== null && $runs[$last]['court_id'] === $court
+                && $runs[$last]['start_hour'] + $runs[$last]['hours'] === $hour) {
+                $runs[$last]['hours']++;
+            } else {
+                $runs[] = ['court_id' => $court, 'start_hour' => $hour, 'hours' => 1];
+            }
+        }
+
+        return $runs;
+    }
+
+    /**
+     * @param  list<array{court_id: int, start_hour: int, hours: int}>  $runs
+     */
+    public static function slotsParam(array $runs): string
+    {
+        $pairs = [];
+
+        foreach ($runs as $run) {
+            for ($h = $run['start_hour']; $h < $run['start_hour'] + $run['hours']; $h++) {
+                $pairs[] = $run['court_id'].'-'.$h;
+            }
+        }
+
+        return implode(',', $pairs);
+    }
+
+    /**
+     * The picked runs, or a "slot" validation error: at least one hour, at
+     * most MAX_HOURS, real hours, and courts that exist.
+     *
+     * @return list<array{court_id: int, start_hour: int, hours: int}>
+     */
+    private function validatedRuns(Request $request): array
+    {
+        $picks = self::picks($request);
+        $courtIds = array_values(array_unique(array_column($picks, 0)));
+
+        $message = match (true) {
+            $picks === [] => 'Please pick at least one hour.',
+            count($picks) > self::MAX_HOURS => 'You can book up to '.self::MAX_HOURS.' hours at once.',
+            max(array_column($picks, 1)) > 23 => 'Please pick another time.',
+            Court::query()->whereIn('id', $courtIds)->count() !== count($courtIds) => 'Please pick another court.',
+            default => null,
+        };
+
+        if ($message) {
+            throw ValidationException::withMessages(['slot' => $message]);
+        }
+
+        return self::runs($picks);
     }
 
     /**

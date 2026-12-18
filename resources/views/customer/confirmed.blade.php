@@ -24,17 +24,15 @@
             <span>Date</span>
             <span>{{ $booking->booking_date->format('D, j M Y') }}</span>
         </div>
-        <div class="rn-kv">
-            <span>Court</span>
-            <span><x-court-mark />{{ $booking->court?->name }}</span>
-        </div>
-        <div class="rn-kv">
-            <span>Time</span>
-            <span>{{ hour_label($booking->start_hour) }} to {{ hour_label($booking->start_hour + $booking->hours) }}</span>
-        </div>
+        @foreach ($group as $one)
+            <div class="rn-kv">
+                <span><x-court-mark />{{ $one->court?->name }}</span>
+                <span>{{ hour_label($one->start_hour) }} to {{ hour_label($one->endsAtHour()) }}</span>
+            </div>
+        @endforeach
         <div class="rn-kv">
             <span>Paid</span>
-            <span>₱{{ number_format((float) $booking->amount, 2) }} via {{ $method }}</span>
+            <span>₱{{ number_format((float) $group->sum('amount'), 2) }} via {{ $method }}</span>
         </div>
     </div>
 

@@ -50,6 +50,20 @@
                 </div>
             </div>
 
+            @php $others = $booking->group()->load('court')->reject(fn ($one) => $one->is($booking)); @endphp
+            @if ($others->isNotEmpty())
+                <div class="rn-card">
+                    <h3>Booked and paid together</h3>
+                    @foreach ($others as $one)
+                        <div class="rn-kv">
+                            <span>{{ $one->court?->name }} · {{ hour_label($one->start_hour) }} to {{ hour_label($one->endsAtHour()) }}</span>
+                            <span>{{ $labels[$one->status] ?? ucfirst($one->status) }}</span>
+                        </div>
+                    @endforeach
+                    <p class="rn-note">A move request below moves only {{ $booking->court?->name }} at {{ hour_label($booking->start_hour) }}. Ask at the counter to move the others.</p>
+                </div>
+            @endif
+
             @if (in_array($booking->status, ['paid', 'pending'], true) && $booking->booking_date->gte(today()))
                 <div class="rn-card">
                     <h3>Move this booking</h3>

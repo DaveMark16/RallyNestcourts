@@ -15,10 +15,6 @@
         </div>
     </div>
 
-    @if (session('status'))
-        <div class="rn-flash">{{ session('status') }}</div>
-    @endif
-
     @error('request')
         <div class="rn-err">{{ $message }}</div>
     @enderror
