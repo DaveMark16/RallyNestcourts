@@ -11,9 +11,20 @@
 @endphp
 
 <x-customer-layout :title="__('Booked')">
-    <div class="rn-done" aria-hidden="true"></div>
-    <h1 class="rn-hero rn-center">You're booked</h1>
-    <p class="rn-note rn-center">Show this reference at the counter when you arrive.</p>
+    <div class="rn-done rn-no-print" aria-hidden="true"></div>
+    <h1 class="rn-hero rn-center rn-no-print">You're booked</h1>
+    <p class="rn-note rn-center rn-no-print">Show this reference at the counter when you arrive.</p>
+
+    @if ($booking->invoiceNo())
+        {{-- Only on paper: the page header and buttons are hidden when printing. --}}
+        <div class="rn-print-only rn-print-head">
+            <img src="{{ asset('images/rallynest-mark.jpg') }}" alt="">
+            <div>
+                <b>{{ $setting->registered_name ?: 'RallyNest Courts' }}</b>
+                <span>Invoice {{ $booking->invoiceNo() }} · {{ $booking->paid_at?->format('j M Y, g:i A') }}</span>
+            </div>
+        </div>
+    @endif
     @php($received = (float) $group->sum(fn ($one) => $one->amountReceived()))
     @php($balance = (float) $group->sum(fn ($one) => $one->balanceDue()))
 
@@ -62,7 +73,7 @@
         @endif
     </div>
 
-    <div class="rn-stack">
+    <div class="rn-stack rn-no-print">
         @if ($booking->invoiceNo())
             <button type="button" class="rn-btn full" onclick="window.print()">Print or save invoice</button>
         @endif
@@ -71,6 +82,6 @@
     </div>
 
     @if ($booking->customer_email && $booking->invoiceNo())
-        <p class="rn-note rn-center">The invoice was emailed to {{ $booking->customer_email }}.</p>
+        <p class="rn-note rn-center rn-no-print">The invoice was emailed to {{ $booking->customer_email }}.</p>
     @endif
 </x-customer-layout>

@@ -1976,9 +1976,57 @@ a.rn-slot.free:hover {
     padding-top: 8px;
 }
 /* Print shows the receipt only: the sale lines, the total and the change. */
+.rn-print-only {
+    display: none;
+}
+/* margin 0 drops the browser's date/URL header and footer; the body padding is the real margin */
+@page {
+    margin: 0;
+}
 @media print {
     body.rn-body {
         background: #fff;
+        padding: 14mm;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+    .rn-no-print,
+    .rn-cust-top {
+        display: none !important;
+    }
+    .rn-cust,
+    .rn-cust-inner {
+        display: block;
+        min-height: 0;
+        max-width: none;
+        background: #fff;
+        box-shadow: none;
+    }
+    .rn-cust-body {
+        max-width: 520px;
+        margin: 0 auto;
+        padding: 0;
+    }
+    .rn-cust-body .rn-card {
+        break-inside: avoid;
+    }
+    .rn-print-head {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding-bottom: 12px;
+        border-bottom: 2px solid var(--rn-navy);
+    }
+    .rn-print-head img {
+        height: 40px;
+    }
+    .rn-print-head b {
+        display: block;
+        font-size: 18px;
+    }
+    .rn-print-head span {
+        font-size: 13px;
+        color: var(--rn-t2);
     }
     .rn-top,
     .rn-side,
