@@ -30,9 +30,6 @@
     <div class="rn-card">
         <h3>New session</h3>
 
-        @error('courts')
-            <div class="rn-err">{{ $message }}</div>
-        @enderror
 
         <form method="POST" action="{{ route('open-play.store') }}" class="rn-filters rn-op-form">
             @csrf

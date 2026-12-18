@@ -33,13 +33,6 @@
         <a class="rn-btn" href="{{ route('audit.index', $filters + ['export' => 'csv']) }}">Export CSV</a>
     </div>
 
-    @if ($errors->any())
-        <div class="rn-err">
-            @foreach ($errors->all() as $error)
-                <div>{{ $error }}</div>
-            @endforeach
-        </div>
-    @endif
 
     <div class="rn-card">
         <form method="GET" action="{{ route('audit.index') }}" class="rn-audit-filters">

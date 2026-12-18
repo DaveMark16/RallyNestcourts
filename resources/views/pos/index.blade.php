@@ -7,12 +7,6 @@
         <a class="rn-btn" href="{{ route('pos.index', ['sales' => 1]) }}">Today's sales</a>
     </div>
 
-    @error('cart')
-        <div class="rn-err">{{ $message }}</div>
-    @enderror
-    @error('amount_received')
-        <div class="rn-err">{{ $message }}</div>
-    @enderror
 
     @if ($showSales)
         <div class="rn-card">

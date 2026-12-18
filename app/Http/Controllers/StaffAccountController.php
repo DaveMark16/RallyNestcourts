@@ -20,10 +20,13 @@ class StaffAccountController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        // Same address in another case would be a second account on Postgres.
+        $request->merge(['email' => strtolower(trim(text_input($request, 'email')))]);
+
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:100'],
+            'name' => ['required', 'string', 'max:100', CustomerBookingController::NAME_FORMAT],
             'email' => ['required', 'email', 'max:150', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:8'],
+            'password' => ['required', 'string', 'min:8', 'max:72'],
             'role' => ['required', Rule::in(['owner', 'manager', 'onsite_manager'])],
         ]);
 
@@ -51,7 +54,7 @@ class StaffAccountController extends Controller
     {
         $data = $request->validate([
             'user_id' => ['required', 'integer', 'exists:users,id'],
-            'password' => ['required', 'string', 'min:8'],
+            'password' => ['required', 'string', 'min:8', 'max:72'],
         ]);
 
         $user = User::findOrFail($data['user_id']);

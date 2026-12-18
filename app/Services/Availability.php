@@ -170,6 +170,11 @@ class Availability
             return false;
         }
 
+        // A court switched off for maintenance takes no new walk-ins, moves or sessions.
+        if (! Court::query()->whereKey($courtId)->where('is_active', true)->exists()) {
+            return false;
+        }
+
         $day = $date->toDateString();
 
         // An hour that has already passed today cannot be booked.

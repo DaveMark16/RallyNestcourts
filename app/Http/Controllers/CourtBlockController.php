@@ -20,10 +20,10 @@ class CourtBlockController extends Controller
     {
         $data = $request->validate([
             'court_id' => ['required', 'integer', 'exists:courts,id'],
-            'date' => ['required', 'date', 'after_or_equal:today'],
+            'date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today', 'before_or_equal:today +1 year'],
             'start_hour' => ['required', 'integer', 'min:0', 'max:23'],
             'hours' => ['required', 'integer', 'min:1', 'max:12'],
-            'reason' => ['nullable', 'string', 'max:150'],
+            'reason' => ['nullable', 'string', 'max:150', CustomerBookingController::NAME_FORMAT],
         ]);
 
         $date = Carbon::parse($data['date'])->startOfDay();

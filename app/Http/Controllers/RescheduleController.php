@@ -133,7 +133,7 @@ class RescheduleController extends Controller
     public function move(Request $request, Booking $booking, Rescheduler $rescheduler): RedirectResponse
     {
         $data = $request->validate([
-            'date' => ['required', 'date', 'after_or_equal:today'],
+            'date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today', 'before_or_equal:'.CustomerBookingController::LAST_BOOKABLE],
             'start_hour' => ['required', 'integer', 'min:0', 'max:23'],
             'reason' => ['required', 'in:rain,schedule_conflict,other'],
             'note' => ['nullable', 'string', 'max:500'],
@@ -141,6 +141,14 @@ class RescheduleController extends Controller
 
         $booking->load('court');
         $newDate = Carbon::parse($data['date'])->startOfDay();
+
+        if (! in_array($booking->status, ['pending', 'paid'], true)) {
+            return back()->withErrors(['slot' => 'A cancelled booking cannot be moved.']);
+        }
+
+        if ($booking->booking_date->lt(today())) {
+            return back()->withErrors(['slot' => 'That booking is already in the past.']);
+        }
 
         if ($this->feeIsWaiting($booking)) {
             return back()->withErrors(['slot' => 'This booking already has a reschedule fee waiting in the POS cart. Finish or remove that sale first.']);
@@ -206,7 +214,7 @@ class RescheduleController extends Controller
      */
     public function walkIn(Request $request, Availability $availability): View
     {
-        $reference = strtoupper(trim((string) $request->input('reference', '')));
+        $reference = strtoupper(trim(text_input($request, 'reference')));
         $booking = null;
         $lookupError = null;
 
@@ -232,8 +240,8 @@ class RescheduleController extends Controller
 
         $date = $booking?->booking_date ?? today();
 
-        if ($request->filled('date') && Carbon::hasFormat((string) $request->input('date'), 'Y-m-d')) {
-            $date = Carbon::parse((string) $request->input('date'))->startOfDay();
+        if ($request->filled('date') && Carbon::hasFormat(text_input($request, 'date'), 'Y-m-d')) {
+            $date = Carbon::parse(text_input($request, 'date'))->startOfDay();
         }
 
         $data = $booking ? $availability->forDate($date) : null;
@@ -279,7 +287,7 @@ class RescheduleController extends Controller
     {
         $data = $request->validate([
             'reference' => ['required', 'string', 'max:20'],
-            'date' => ['required', 'date', 'after_or_equal:today'],
+            'date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today', 'before_or_equal:'.CustomerBookingController::LAST_BOOKABLE],
             'court_id' => ['required', 'integer', 'exists:courts,id'],
             'start_hour' => ['required', 'integer', 'min:0', 'max:23'],
         ]);

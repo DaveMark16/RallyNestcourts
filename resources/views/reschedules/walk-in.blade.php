@@ -6,9 +6,6 @@
         </div>
     </div>
 
-    @error('slot')
-        <div class="rn-err">{{ $message }}</div>
-    @enderror
 
     <div class="rn-steps3">
         {{-- 1. Find the booking --}}

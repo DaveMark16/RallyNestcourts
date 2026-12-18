@@ -10,13 +10,6 @@
         </div>
     </div>
 
-    @if ($errors->any())
-        <div class="rn-err">
-            @foreach ($errors->all() as $error)
-                <div>{{ $error }}</div>
-            @endforeach
-        </div>
-    @endif
 
     <div class="rn-split">
         <div class="rn-card">

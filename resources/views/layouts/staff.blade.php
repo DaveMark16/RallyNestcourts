@@ -125,6 +125,15 @@
                 <div class="rn-flash">{{ session('status') }}</div>
             @endif
 
+            {{-- One place for every form error, so no page drops a field's message. --}}
+            @if ($errors->any())
+                <div class="rn-err" role="alert">
+                    @foreach ($errors->all() as $error)
+                        <div>{{ $error }}</div>
+                    @endforeach
+                </div>
+            @endif
+
             {{ $slot }}
         </main>
     </div>

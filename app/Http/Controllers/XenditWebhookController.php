@@ -28,7 +28,7 @@ class XenditWebhookController extends Controller
             return response('Ignored', 200);
         }
 
-        $invoiceId = (string) $request->input('id');
+        $invoiceId = text_input($request, 'id');
         $method = substr(strtolower((string) ($request->input('payment_channel') ?: $request->input('payment_method') ?: 'xendit')), 0, 20);
         $amount = round((float) ($request->input('paid_amount') ?? $request->input('amount', 0)), 2);
 

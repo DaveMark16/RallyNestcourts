@@ -124,15 +124,6 @@
                     For rain or a changed plan. The ₱{{ number_format($fee, 2) }} reschedule fee goes to the POS.
                 </p>
 
-                @error('slot')
-                    <div class="rn-err">{{ $message }}</div>
-                @enderror
-                @error('date')
-                    <div class="rn-err">{{ $message }}</div>
-                @enderror
-                @error('start_hour')
-                    <div class="rn-err">{{ $message }}</div>
-                @enderror
 
                 <form method="POST" action="{{ route('bookings.move', $booking) }}" class="rn-form">
                     @csrf
@@ -183,9 +174,6 @@
                     <span id="rn-walkin-time">{{ hour_label($selected['hour']) }} to {{ hour_label($selected['hour'] + 1) }}</span>
                 </div>
 
-                @if ($errors->has('slot'))
-                    <div class="rn-err">{{ $errors->first('slot') }}</div>
-                @endif
 
                 <form method="POST" action="{{ route('walkin.store') }}" class="rn-form"
                       id="rn-walkin-form"

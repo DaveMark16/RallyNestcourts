@@ -150,7 +150,8 @@ class PosController extends Controller
 
         $total = round(array_sum(array_column($lines, 'line_total')), 2);
 
-        if ($data['payment_method'] === 'cash' && (float) $data['amount_received'] < $total) {
+        // An e-wallet payment must cover the total too, or the receipt shows a short sale as paid.
+        if ((float) $data['amount_received'] < $total) {
             return back()->withErrors(['amount_received' => 'The amount received is less than the total.']);
         }
 

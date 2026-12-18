@@ -25,15 +25,6 @@
         </div>
     </div>
 
-    @error('player')
-        <div class="rn-err">{{ $message }}</div>
-    @enderror
-    @error('game')
-        <div class="rn-err">{{ $message }}</div>
-    @enderror
-    @error('session')
-        <div class="rn-err">{{ $message }}</div>
-    @enderror
 
     <div class="rn-split">
         <div class="rn-op-main">

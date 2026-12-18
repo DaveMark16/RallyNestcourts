@@ -15,15 +15,6 @@
         </div>
     </div>
 
-    @error('request')
-        <div class="rn-err">{{ $message }}</div>
-    @enderror
-    @error('slot')
-        <div class="rn-err">{{ $message }}</div>
-    @enderror
-    @error('note')
-        <div class="rn-err">{{ $message }}</div>
-    @enderror
 
     <div class="rn-split">
         <div class="rn-card">

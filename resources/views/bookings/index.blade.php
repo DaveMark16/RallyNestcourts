@@ -31,13 +31,6 @@
         </label>
     </form>
 
-    @if ($errors->any())
-        <div class="rn-err">
-            @foreach ($errors->all() as $error)
-                <div>{{ $error }}</div>
-            @endforeach
-        </div>
-    @endif
 
     <div class="rn-card">
         @if ($bookings->isEmpty())

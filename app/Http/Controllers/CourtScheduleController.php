@@ -16,8 +16,10 @@ class CourtScheduleController extends Controller
      */
     public function index(Request $request, Availability $availability): View
     {
-        $date = $request->filled('date')
-            ? Carbon::parse((string) $request->input('date'))->startOfDay()
+        // A typed or broken date in the link falls back to today instead of a server error.
+        $value = text_input($request, 'date');
+        $date = Carbon::hasFormat($value, 'Y-m-d') && strtotime($value) !== false
+            ? Carbon::parse($value)->startOfDay()
             : today();
 
         $data = $availability->forDate($date);

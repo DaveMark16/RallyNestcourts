@@ -7,9 +7,6 @@
         <span class="rn-badge">Owner only</span>
     </div>
 
-    @if ($errors->has('role'))
-        <div class="rn-err">{{ $errors->first('role') }}</div>
-    @endif
 
     <div class="rn-split">
         <div class="rn-card">
@@ -72,7 +69,7 @@
                     <input type="email" name="email" maxlength="150" required>
                 </label>
                 <label class="rn-field">Password
-                    <input type="password" name="password" minlength="8" required>
+                    <input type="password" name="password" minlength="8" maxlength="72" required>
                 </label>
                 <label class="rn-field">Role
                     <select name="role" required>
@@ -98,7 +95,7 @@
                 </label>
 
                 <label class="rn-field">New password
-                    <input type="password" name="password" minlength="8" required>
+                    <input type="password" name="password" minlength="8" maxlength="72" required>
                 </label>
 
                 <button type="submit" class="rn-btn">Set password</button>

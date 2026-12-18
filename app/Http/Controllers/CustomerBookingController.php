@@ -462,7 +462,7 @@ class CustomerBookingController extends Controller
         $picks = [];
 
         if ($request->filled('slots')) {
-            foreach (explode(',', (string) $request->input('slots')) as $pair) {
+            foreach (explode(',', text_input($request, 'slots')) as $pair) {
                 if (preg_match('/^(\d{1,9})-(\d{1,2})$/', trim($pair), $m)) {
                     $picks[$m[1].'-'.$m[2]] = [(int) $m[1], (int) $m[2]];
                 }
@@ -553,7 +553,7 @@ class CustomerBookingController extends Controller
      */
     private function dateFrom(Request $request): Carbon
     {
-        $value = (string) $request->input('date', '');
+        $value = text_input($request, 'date');
 
         if ($value !== '' && Carbon::hasFormat($value, 'Y-m-d')) {
             return Carbon::parse($value)->startOfDay();

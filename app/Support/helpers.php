@@ -1,6 +1,8 @@
 <?php
 
+use App\Models\Booking;
 use Carbon\CarbonInterface;
+use Illuminate\Http\Request;
 
 /**
  * The clock label for one slot hour, for example 5:00 AM or 12:00 PM.
@@ -49,7 +51,7 @@ function when_label(?CarbonInterface $at): string
  * What one booked slot says on the court grid, for example
  * "M. Reyes · Online · Paid" or "Walk-in · Cash".
  */
-function booking_slot_label(\App\Models\Booking $booking): string
+function booking_slot_label(Booking $booking): string
 {
     $parts = [];
 
@@ -119,4 +121,28 @@ function chart_axis(float $max, int $target = 4): array
     }
 
     return ['top' => $top, 'divisions' => $divisions, 'ticks' => $ticks];
+}
+
+/**
+ * A CSV cell that Excel or Sheets will not run as a formula. Staff can type
+ * item and player names, and the owner opens these exports.
+ */
+function csv_cell(mixed $value): mixed
+{
+    if (is_string($value) && $value !== '' && in_array($value[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+        return "'".$value;
+    }
+
+    return $value;
+}
+
+/**
+ * One text value from the request. A crafted ?key[]=x array gives the
+ * default instead of a server error.
+ */
+function text_input(Request $request, string $key, string $default = ''): string
+{
+    $value = $request->input($key, $default);
+
+    return is_scalar($value) ? (string) $value : $default;
 }
