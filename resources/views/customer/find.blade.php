@@ -48,6 +48,12 @@
                     <span>Total</span>
                     <span>₱{{ number_format((float) $booking->amount, 2) }}</span>
                 </div>
+                @if ($booking->balanceDue() > 0)
+                    <div class="rn-kv">
+                        <span>Balance due at the counter</span>
+                        <span>₱{{ number_format($booking->balanceDue(), 2) }}</span>
+                    </div>
+                @endif
             </div>
 
             @php $others = $booking->group()->load('court')->reject(fn ($one) => $one->is($booking)); @endphp

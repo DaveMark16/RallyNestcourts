@@ -32,9 +32,9 @@ class Xendit
         $body = [
             // Unique per attempt, so a customer can start a second checkout.
             'external_id' => $booking->reference.'-'.Str::lower(Str::random(6)),
-            'amount' => round((float) $group->sum('amount'), 2),
+            'amount' => Booking::downPaymentTotal($group),
             'currency' => 'PHP',
-            'description' => 'RallyNest court booking '.$booking->reference.' · '
+            'description' => '50% non-refundable down payment, RallyNest court booking '.$booking->reference.' · '
                 .$booking->booking_date->format('D j M').' · '
                 .$group->map(fn (Booking $one) => ($one->court?->name ?? 'Court').' '
                     .hour_label($one->start_hour).' to '.hour_label($one->endsAtHour()))->implode(', '),

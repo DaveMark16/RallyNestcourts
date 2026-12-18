@@ -1,6 +1,7 @@
 <x-customer-layout :title="__('Payment')">
     <h1 class="rn-hero rn-center">Payment</h1>
-    <p class="rn-note rn-center">Choose how you want to pay.</p>
+    <p class="rn-note rn-center">Pay the 50% down payment now. The balance is paid at the counter.</p>
+    @php($down = \App\Models\Booking::downPaymentTotal($group))
 
     <div class="rn-card">
         <div class="rn-kv">
@@ -17,6 +18,14 @@
             <span>Total</span>
             <span>₱{{ number_format((float) $group->sum('amount'), 2) }}</span>
         </div>
+        <div class="rn-kv">
+            <span>Down payment now (non-refundable)</span>
+            <span>₱{{ number_format($down, 2) }}</span>
+        </div>
+        <div class="rn-kv">
+            <span>Balance at the counter</span>
+            <span>₱{{ number_format((float) $group->sum('amount') - $down, 2) }}</span>
+        </div>
     </div>
 
     @error('payment') <div class="rn-err">{{ $message }}</div> @enderror
@@ -28,7 +37,7 @@
 
         <form method="POST" action="{{ route('booking.pay.checkout', $booking->reference) }}" class="rn-form">
             @csrf
-            <button type="submit" class="rn-btn primary full">Pay online (GCash, Maya, card, QR Ph)</button>
+            <button type="submit" class="rn-btn primary full">Pay ₱{{ number_format($down, 2) }} online (GCash, Maya, card, QR Ph)</button>
         </form>
     @elseif (! $simulated)
         <p class="rn-note rn-center">Online payment is not available yet. Please book and pay at the counter.</p>
@@ -49,7 +58,7 @@
             </label>
             @error('gcash_number') <div class="rn-err">{{ $message }}</div> @enderror
 
-            <button type="submit" class="rn-btn primary full">Pay with GCash</button>
+            <button type="submit" class="rn-btn primary full">Pay ₱{{ number_format($down, 2) }} with GCash</button>
         </form>
     </div>
 
@@ -79,7 +88,7 @@
             </label>
             @error('reference_number') <div class="rn-err">{{ $message }}</div> @enderror
 
-            <button type="submit" class="rn-btn primary full">Pay by bank transfer</button>
+            <button type="submit" class="rn-btn primary full">Pay ₱{{ number_format($down, 2) }} by bank transfer</button>
         </form>
     </div>
 

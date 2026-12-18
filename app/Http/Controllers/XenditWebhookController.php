@@ -57,7 +57,7 @@ class XenditWebhookController extends Controller
                     'invoice' => $invoiceId,
                     'amount' => $amount,
                     'expected' => (float) $payment->amount,
-                    'note' => 'Paid less than the booking total. Check this invoice in Xendit.',
+                    'note' => 'Paid less than the down payment. Check this invoice in Xendit.',
                 ]);
 
                 return;
@@ -106,11 +106,12 @@ class XenditWebhookController extends Controller
                     'payment_method' => $method,
                     'paid_at' => now(),
                     'hold_expires_at' => null,
+                    'down_payment' => Booking::downPaymentFor($one->amount),
                 ]);
 
                 AuditLog::record('booking.paid', $one, [
                     'reference' => $one->reference,
-                    'amount' => (float) $one->amount,
+                    'amount' => Booking::downPaymentFor($one->amount),
                     'provider' => 'xendit',
                     'method' => $method,
                 ]);

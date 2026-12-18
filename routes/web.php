@@ -57,6 +57,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
 
         Route::get('/pos', [PosController::class, 'index'])->name('pos.index');
         Route::post('/pos/items', [PosController::class, 'addItem'])->name('pos.items.add');
+        Route::post('/pos/balance/{booking}', [PosController::class, 'addBalance'])->name('pos.balance.add');
         Route::delete('/pos/lines', [PosController::class, 'clear'])->name('pos.lines.clear');
         Route::patch('/pos/lines/{index}', [PosController::class, 'updateQuantity'])->name('pos.lines.quantity');
         Route::delete('/pos/lines/{index}', [PosController::class, 'removeLine'])->name('pos.lines.remove');

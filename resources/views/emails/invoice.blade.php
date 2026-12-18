@@ -21,11 +21,14 @@
                 <td align="right" style="{{ $num }}">₱{{ number_format((float) $one->amount, 2) }}</td>
             </tr>
         @endforeach
+        @if ($balance > 0)
+            <tr><td colspan="3" style="{{ $td }}">Less balance to pay at the counter</td><td align="right" style="{{ $num }}">−₱{{ number_format($balance, 2) }}</td></tr>
+        @endif
         @if ($vat)
             <tr><td colspan="3" style="{{ $td }}">VATable sales</td><td align="right" style="{{ $num }}">₱{{ number_format($vat['vatable'], 2) }}</td></tr>
             <tr><td colspan="3" style="{{ $td }}">VAT (12%)</td><td align="right" style="{{ $num }}">₱{{ number_format($vat['vat'], 2) }}</td></tr>
         @endif
-        <tr><td colspan="3" style="padding:8px 0;"><b>Total paid</b> via {{ $method }}</td><td align="right" style="padding:8px 0;"><b>₱{{ number_format($total, 2) }}</b></td></tr>
+        <tr><td colspan="3" style="padding:8px 0;"><b>{{ $balance > 0 ? 'Down payment paid (50%, non-refundable)' : 'Total paid' }}</b> via {{ $method }}</td><td align="right" style="padding:8px 0;"><b>₱{{ number_format($total, 2) }}</b></td></tr>
     </table>
 
     <p style="margin:16px 0 0;font-size:12px;color:#666;line-height:1.5;">
@@ -40,5 +43,8 @@
         @endif
     </p>
 
+    @if ($balance > 0)
+        <p style="margin:16px 0 0;">Please pay the balance of <b>₱{{ number_format($balance, 2) }}</b> at the counter before you play. The down payment is non-refundable.</p>
+    @endif
     <p style="margin:16px 0 0;">Show your booking reference <b>{{ $booking->reference }}</b> at the counter when you arrive.</p>
 </div>

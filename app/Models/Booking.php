@@ -33,7 +33,12 @@ class Booking extends Model
         'invoice_seq',
         'buyer_tin',
         'buyer_address',
+        'down_payment',
+        'balance_paid_at',
     ];
+
+    /** Online bookings pay this share now, non-refundable; the rest at the counter. */
+    public const DOWN_PAYMENT_SHARE = 0.5;
 
     protected function casts(): array
     {
@@ -45,6 +50,8 @@ class Booking extends Model
             'paid_at' => 'datetime',
             'hold_expires_at' => 'datetime',
             'invoice_seq' => 'integer',
+            'down_payment' => 'decimal:2',
+            'balance_paid_at' => 'datetime',
         ];
     }
 
@@ -158,5 +165,33 @@ class Booking extends Model
     public function invoiceNo(): ?string
     {
         return $this->invoice_seq ? 'OI-'.str_pad((string) $this->invoice_seq, 6, '0', STR_PAD_LEFT) : null;
+    }
+
+    /** The down payment for one booking amount. Each booking of a group is rounded on its own, so the sum always matches. */
+    public static function downPaymentFor(float|string $amount): float
+    {
+        return round((float) $amount * self::DOWN_PAYMENT_SHARE, 2);
+    }
+
+    /** What a group's online checkout charges. */
+    public static function downPaymentTotal(iterable $group): float
+    {
+        return round(collect($group)->sum(fn (Booking $one) => self::downPaymentFor($one->amount)), 2);
+    }
+
+    /** What is still owed at the counter: zero once collected, and for bookings paid in full. */
+    public function balanceDue(): float
+    {
+        if ($this->status !== 'paid' || $this->down_payment === null || $this->balance_paid_at) {
+            return 0.0;
+        }
+
+        return round((float) $this->amount - (float) $this->down_payment, 2);
+    }
+
+    /** Money the business has received for this booking so far. */
+    public function amountReceived(): float
+    {
+        return round((float) $this->amount - $this->balanceDue(), 2);
     }
 }
