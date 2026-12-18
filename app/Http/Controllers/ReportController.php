@@ -300,7 +300,7 @@ class ReportController extends Controller
                 $lines = SaleLine::query()->where('sale_id', $sale->id)->orderBy('id')->get();
 
                 foreach ($lines as $line) {
-                    fputcsv($out, [
+                    fputcsv($out, array_map('csv_cell', [
                         $sale->receipt_no,
                         $sale->sold_at->toDateTimeString(),
                         $sale->payment_method,
@@ -308,7 +308,7 @@ class ReportController extends Controller
                         $line->description,
                         $line->quantity,
                         $line->line_total,
-                    ]);
+                    ]));
                 }
             }
 
@@ -331,7 +331,7 @@ class ReportController extends Controller
             fputcsv($out, ['Item', 'Category', 'Received', 'Sold', 'Other out', 'Adjustment', 'Stock now', 'Low']);
 
             foreach ($rows as $row) {
-                fputcsv($out, [
+                fputcsv($out, array_map('csv_cell', [
                     $row['item']->name,
                     $row['item']->category,
                     $row['received'],
@@ -340,7 +340,7 @@ class ReportController extends Controller
                     $row['adjustment'],
                     $row['item']->stock,
                     $row['item']->isLow() ? 'Yes' : 'No',
-                ]);
+                ]));
             }
 
             fclose($out);

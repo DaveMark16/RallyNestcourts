@@ -60,7 +60,7 @@ class OpenPlayController extends Controller
     public function store(Request $request, Availability $availability, BookingLock $lock): RedirectResponse
     {
         $data = $request->validate([
-            'date' => ['required', 'date', 'after_or_equal:today'],
+            'date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today', 'before_or_equal:today +1 year'],
             'start_hour' => ['required', 'integer', 'min:0', 'max:23'],
             'end_hour' => ['required', 'integer', 'min:1', 'max:24', 'gt:start_hour'],
             'courts' => ['required', 'string'],
@@ -73,9 +73,13 @@ class OpenPlayController extends Controller
         $startHour = (int) $data['start_hour'];
         $hours = (int) $data['end_hour'] - $startHour;
 
-        $courtIds = $data['courts'] === 'all'
-            ? $availability->courts()->pluck('id')->all()
-            : [(int) $data['courts']];
+        $active = $availability->courts()->pluck('id')->all();
+        $courtIds = $data['courts'] === 'all' ? $active : [(int) $data['courts']];
+
+        // A tampered or switched-off court id would make a session with no court check.
+        if ($courtIds === [] || array_diff($courtIds, $active) !== []) {
+            throw ValidationException::withMessages(['courts' => 'Pick an active court.']);
+        }
 
         // The courts must be free for the whole session. The check and the
         // save happen under the court lock, so no booking can slip in between.
@@ -162,7 +166,7 @@ class OpenPlayController extends Controller
     public function addPlayer(Request $request, OpenPlaySession $session): RedirectResponse
     {
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:100'],
+            'name' => ['required', 'string', 'max:100', CustomerBookingController::NAME_FORMAT],
             'mobile' => ['nullable', 'string', 'max:20', CustomerBookingController::MOBILE_FORMAT],
             'email' => ['nullable', 'email', 'max:150'],
         ]);

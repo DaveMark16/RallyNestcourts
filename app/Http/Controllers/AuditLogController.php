@@ -57,7 +57,7 @@ class AuditLogController extends Controller
             fputcsv($out, ['Date and time', 'User', 'Role', 'Action', 'Record', 'Details', 'IP']);
 
             foreach ($rows as $log) {
-                fputcsv($out, [
+                fputcsv($out, array_map('csv_cell', [
                     $log->created_at?->toDateTimeString(),
                     $log->actor_label ?? 'Customer',
                     $this->roleLabel($log),
@@ -65,7 +65,7 @@ class AuditLogController extends Controller
                     trim(($log->record_type ?? '').' '.($log->record_id ? '#'.$log->record_id : '')),
                     $this->detailText($log->details ?? []),
                     $log->ip,
-                ]);
+                ]));
             }
 
             fclose($out);
@@ -149,7 +149,7 @@ class AuditLogController extends Controller
             ->when($filters['user'] !== '' && $filters['user'] !== 'customer',
                 fn ($query) => $query->where('actor_label', $filters['user']))
             ->when($filters['q'] !== '', function ($query) use ($like, $pgsql) {
-                $details = $pgsql ? 'lower(details::text)' : "lower(cast(details as text))";
+                $details = $pgsql ? 'lower(details::text)' : 'lower(cast(details as text))';
 
                 $query->where(function ($inner) use ($like, $details) {
                     $inner->whereRaw('lower(actor_label) like ?', [$like])

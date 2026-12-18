@@ -19,12 +19,6 @@
         </div>
     </div>
 
-    @error('moves')
-        <div class="rn-err">{{ $message }}</div>
-    @enderror
-    @error('slots')
-        <div class="rn-err">{{ $message }}</div>
-    @enderror
 
     <div class="rn-steps">
         <span class="{{ $step === 1 ? 'on' : 'done' }}">1&nbsp;&nbsp;Select affected time</span>

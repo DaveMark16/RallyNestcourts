@@ -24,7 +24,7 @@ class InventoryController extends Controller
         $lowItems = $items->filter(fn (Item $item) => $item->isLow())->values();
         $lowOnly = $request->boolean('low');
 
-        $panel = (string) $request->query('panel', 'in');
+        $panel = text_input($request, 'panel', 'in');
         $panel = in_array($panel, ['in', 'adjust', 'new', 'edit'], true) ? $panel : 'in';
 
         return view('inventory.index', [

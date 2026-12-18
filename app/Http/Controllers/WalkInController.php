@@ -19,10 +19,10 @@ class WalkInController extends Controller
     {
         $data = $request->validate([
             'court_id' => ['required', 'integer', 'exists:courts,id'],
-            'date' => ['required', 'date', 'after_or_equal:today'],
+            'date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today', 'before_or_equal:'.CustomerBookingController::LAST_BOOKABLE],
             'start_hour' => ['required', 'integer', 'min:0', 'max:23'],
             'hours' => ['required', 'integer', 'min:1', 'max:6'],
-            'name' => ['nullable', 'string', 'max:100'],
+            'name' => ['nullable', 'string', 'max:100', CustomerBookingController::NAME_FORMAT],
             'mobile' => ['nullable', 'string', 'max:20', CustomerBookingController::MOBILE_FORMAT],
         ]);
 

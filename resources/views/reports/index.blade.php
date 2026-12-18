@@ -19,12 +19,6 @@
         </span>
     </div>
 
-    @error('from')
-        <div class="rn-err">{{ $message }}</div>
-    @enderror
-    @error('to')
-        <div class="rn-err">{{ $message }}</div>
-    @enderror
 
     <form method="GET" action="{{ route('reports.index') }}" class="rn-filters">
         <input type="hidden" name="type" value="{{ $type }}">

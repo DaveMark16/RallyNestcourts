@@ -40,7 +40,8 @@ Route::post('/find', [CustomerBookingController::class, 'find'])->name('booking.
 Route::get('/policy', [CustomerBookingController::class, 'policy'])->name('policy');
 Route::get('/join-open-play', [CustomerBookingController::class, 'openPlay'])->name('join-open-play');
 
-Route::middleware('auth')->group(function () {
+// auth.session signs out a user's other browsers once their password changes.
+Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::middleware('role:owner,manager')->group(function () {
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     });
@@ -113,7 +114,7 @@ Route::middleware('auth')->group(function () {
 });
 
 // role with no list only checks the account is still active.
-Route::middleware(['auth', 'role'])->group(function () {
+Route::middleware(['auth', 'auth.session', 'role'])->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');

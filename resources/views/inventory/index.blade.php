@@ -11,13 +11,6 @@
         </div>
     </div>
 
-    @if ($errors->any())
-        <div class="rn-err">
-            @foreach ($errors->all() as $error)
-                <div>{{ $error }}</div>
-            @endforeach
-        </div>
-    @endif
 
     @if ($lowCount > 0)
         <div class="rn-card rn-low-banner">
