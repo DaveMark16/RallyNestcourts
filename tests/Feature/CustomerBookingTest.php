@@ -98,7 +98,7 @@ it('keeps the reference ready on the find page after a booking', function () {
         ->assertSee('value="09171234567"', false);
 });
 
-it('finds bookings by mobile number only', function () {
+it('does not list bookings by mobile number alone', function () {
     Booking::create([
         'reference' => 'RN-4001',
         'customer_name' => 'Maria Santos',
@@ -115,8 +115,7 @@ it('finds bookings by mobile number only', function () {
     $this->post(route('booking.find.result'), [
         'mobile' => '09171234567',
     ])
-        ->assertOk()
-        ->assertSee('RN-4001');
+        ->assertSessionHasErrors('reference');
 });
 
 it('finds a booking with the reference and the mobile number', function () {

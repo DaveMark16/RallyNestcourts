@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -10,6 +11,7 @@ class Booking extends Model
 {
     protected $fillable = [
         'reference',
+        'group_reference',
         'customer_name',
         'customer_mobile',
         'customer_email',
@@ -52,6 +54,28 @@ class Booking extends Model
     public function rescheduleRequests(): HasMany
     {
         return $this->hasMany(RescheduleRequest::class);
+    }
+
+    /**
+     * This booking and the others made in the same checkout, which share one
+     * payment. A booking made on its own is a group of one.
+     *
+     * @return Collection<int, Booking>
+     */
+    public function group(bool $lock = false): Collection
+    {
+        if (! $this->group_reference) {
+            return $lock
+                ? static::query()->whereKey($this->getKey())->lockForUpdate()->get()
+                : new Collection([$this]);
+        }
+
+        return static::query()
+            ->where('group_reference', $this->group_reference)
+            ->when($lock, fn ($query) => $query->lockForUpdate())
+            ->orderBy('court_id')
+            ->orderBy('start_hour')
+            ->get();
     }
 
     public function endsAtHour(): int

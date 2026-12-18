@@ -97,3 +97,12 @@ it('does not double-book when payment lands after the slot was taken', function 
     expect($this->booking->refresh()->status)->toBe('cancelled')
         ->and(AuditLog::query()->where('action', 'booking.payment_conflict')->exists())->toBeTrue();
 });
+
+it('does not mark a booking paid when the callback amount is short', function () {
+    Payment::create(['booking_id' => $this->booking->id, 'provider' => 'xendit', 'amount' => 300, 'status' => 'pending', 'provider_reference' => 'inv_123']);
+
+    $this->postJson(route('webhooks.xendit'), ['paid_amount' => 1] + $this->paidCallback, ['x-callback-token' => 'cb_token_example'])->assertOk();
+
+    expect($this->booking->refresh()->status)->toBe('pending')
+        ->and(AuditLog::query()->where('action', 'booking.payment_short')->exists())->toBeTrue();
+});

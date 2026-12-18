@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Booking;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -19,23 +20,24 @@ class Xendit
     }
 
     /**
-     * Create an invoice for the booking.
+     * Create one invoice for the booking and the others booked with it.
      *
+     * @param  Collection<int, Booking>|null  $group  defaults to $booking->group()
      * @return array{id: string, url: string}
      */
-    public function createInvoice(Booking $booking): array
+    public function createInvoice(Booking $booking, ?Collection $group = null): array
     {
-        $booking->loadMissing('court');
+        $group = ($group ?? $booking->group())->loadMissing('court');
 
         $body = [
             // Unique per attempt, so a customer can start a second checkout.
             'external_id' => $booking->reference.'-'.Str::lower(Str::random(6)),
-            'amount' => (float) $booking->amount,
+            'amount' => round((float) $group->sum('amount'), 2),
             'currency' => 'PHP',
             'description' => 'RallyNest court booking '.$booking->reference.' · '
-                .($booking->court?->name ?? 'Court').' · '
                 .$booking->booking_date->format('D j M').' · '
-                .hour_label($booking->start_hour).' to '.hour_label($booking->endsAtHour()),
+                .$group->map(fn (Booking $one) => ($one->court?->name ?? 'Court').' '
+                    .hour_label($one->start_hour).' to '.hour_label($one->endsAtHour()))->implode(', '),
             // Matches the 30-minute hold below.
             'invoice_duration' => 1800,
             'success_redirect_url' => route('booking.pay', $booking->reference),

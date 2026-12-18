@@ -23,3 +23,7 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 /storage/framework/sessions
+/e2e/.auth
+/test-results
+/qa-reports
+/playwright-report

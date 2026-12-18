@@ -3,13 +3,13 @@
 @endphp
 
 <x-customer-layout :title="__('Find my booking')" :back="route('home')">
-    <p class="rn-lead">Enter the reference from your confirmation and the mobile number you booked with. You can also leave the reference empty and search by mobile number only.</p>
+    <p class="rn-lead">Enter the reference from your confirmation and the mobile number you booked with.</p>
 
     <form method="POST" action="{{ route('booking.find.result') }}" class="rn-form">
         @csrf
 
-        <label class="rn-field">Reference (optional)
-            <input type="text" name="reference" value="{{ old('reference', $reference ?? '') }}" maxlength="20" placeholder="RN-0001">
+        <label class="rn-field">Reference
+            <input type="text" name="reference" value="{{ old('reference', $reference ?? '') }}" maxlength="20" placeholder="RN-0001" required>
         </label>
         @error('reference') <div class="rn-err">{{ $message }}</div> @enderror
 
@@ -22,7 +22,7 @@
     </form>
 
     @if ($searched)
-        @if (! $byMobile && $booking)
+        @if ($booking)
             <div class="rn-card">
                 <div class="rn-kv">
                     <span class="rn-ref">{{ $booking->reference }}</span>
@@ -49,6 +49,20 @@
                     <span>₱{{ number_format((float) $booking->amount, 2) }}</span>
                 </div>
             </div>
+
+            @php $others = $booking->group()->load('court')->reject(fn ($one) => $one->is($booking)); @endphp
+            @if ($others->isNotEmpty())
+                <div class="rn-card">
+                    <h3>Booked and paid together</h3>
+                    @foreach ($others as $one)
+                        <div class="rn-kv">
+                            <span>{{ $one->court?->name }} · {{ hour_label($one->start_hour) }} to {{ hour_label($one->endsAtHour()) }}</span>
+                            <span>{{ $labels[$one->status] ?? ucfirst($one->status) }}</span>
+                        </div>
+                    @endforeach
+                    <p class="rn-note">A move request below moves only {{ $booking->court?->name }} at {{ hour_label($booking->start_hour) }}. Ask at the counter to move the others.</p>
+                </div>
+            @endif
 
             @if (in_array($booking->status, ['paid', 'pending'], true) && $booking->booking_date->gte(today()))
                 <div class="rn-card">
@@ -102,39 +116,9 @@
                     </form>
                 </div>
             @endif
-        @elseif (! $byMobile)
+        @else
             <div class="rn-err">No booking matches that reference and mobile number.</div>
         @endif
 
-        @if ($byMobile)
-            @if ($bookings->isEmpty())
-                <div class="rn-err">No bookings found for that mobile number.</div>
-            @else
-                @foreach ($bookings as $b)
-                    <div class="rn-card">
-                        <div class="rn-kv">
-                            <span class="rn-ref">{{ $b->reference }}</span>
-                            <span class="rn-badge green">{{ $labels[$b->status] ?? ucfirst($b->status) }}</span>
-                        </div>
-                        <div class="rn-kv">
-                            <span>Date</span>
-                            <span>{{ $b->booking_date->format('D, j M Y') }}</span>
-                        </div>
-                        <div class="rn-kv">
-                            <span>Court</span>
-                            <span>{{ $b->court?->name }}</span>
-                        </div>
-                        <div class="rn-kv">
-                            <span>Time</span>
-                            <span>{{ hour_label($b->start_hour) }} to {{ hour_label($b->start_hour + $b->hours) }}</span>
-                        </div>
-                        <div class="rn-kv">
-                            <span>Total</span>
-                            <span>₱{{ number_format((float) $b->amount, 2) }}</span>
-                        </div>
-                    </div>
-                @endforeach
-            @endif
-        @endif
     @endif
 </x-customer-layout>

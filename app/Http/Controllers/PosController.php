@@ -13,6 +13,7 @@ use App\Models\StockMovement;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -70,7 +71,7 @@ class PosController extends Controller
     public function addItem(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'item_id' => ['required', 'integer', 'exists:items,id'],
+            'item_id' => ['required', 'integer', Rule::exists('items', 'id')->where('is_active', true)->where('is_sellable', true)],
         ]);
 
         $cart = session('pos_cart', []);
@@ -137,7 +138,7 @@ class PosController extends Controller
     {
         $data = $request->validate([
             'payment_method' => ['required', 'in:cash,ewallet'],
-            'amount_received' => ['required', 'numeric', 'min:0'],
+            'amount_received' => ['required', 'numeric', 'min:0', 'max:1000000'],
             'ewallet_ref' => ['nullable', 'string', 'max:100'],
         ]);
 
@@ -262,7 +263,7 @@ class PosController extends Controller
             if ($line['kind'] === 'open_play_fee') {
                 $player = OpenPlayPlayer::query()->find($line['player_id'] ?? null);
 
-                if (! $player) {
+                if (! $player || $player->status !== 'pending') {
                     continue;
                 }
 
