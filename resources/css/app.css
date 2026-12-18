@@ -2292,3 +2292,9 @@ a.rn-slot.sel:hover {
         display: none;
     }
 }
+
+/* Seller's BIR details under an invoice's totals. */
+.rn-bir {
+    margin-top: 12px;
+    line-height: 1.5;
+}

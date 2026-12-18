@@ -34,14 +34,31 @@
             <span>Paid</span>
             <span>₱{{ number_format((float) $group->sum('amount'), 2) }} via {{ $method }}</span>
         </div>
+        @if ($booking->invoiceNo())
+            <div class="rn-kv">
+                <span>Invoice no.</span>
+                <span>{{ $booking->invoiceNo() }} · {{ $booking->paid_at?->format('j M Y') }}</span>
+            </div>
+            <div class="rn-kv">
+                <span>Sold to</span>
+                <span>{{ $booking->customer_name }}{{ $booking->buyer_tin ? ' · TIN '.$booking->buyer_tin : '' }}</span>
+            </div>
+            @if ($booking->buyer_address)
+                <div class="rn-kv"><span>Address</span><span>{{ $booking->buyer_address }}</span></div>
+            @endif
+            <x-bir-lines :setting="$setting" :total="$group->sum('amount')" />
+        @endif
     </div>
 
     <div class="rn-stack">
+        @if ($booking->invoiceNo())
+            <button type="button" class="rn-btn full" onclick="window.print()">Print or save invoice</button>
+        @endif
         <a class="rn-btn full" href="{{ route('booking.find') }}">Find my booking</a>
         <a class="rn-btn full" href="{{ route('home') }}">Back to home</a>
     </div>
 
-    @if ($booking->customer_email)
-        <p class="rn-note rn-center">A copy was sent to {{ $booking->customer_email }}.</p>
+    @if ($booking->customer_email && $booking->invoiceNo())
+        <p class="rn-note rn-center">The invoice was emailed to {{ $booking->customer_email }}.</p>
     @endif
 </x-customer-layout>

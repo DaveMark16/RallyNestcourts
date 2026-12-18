@@ -73,6 +73,39 @@
                     </label>
                 </div>
 
+                <h3>BIR invoice details</h3>
+                <p class="rn-sub">Printed on every counter and online invoice. Copy them from the BIR Certificate of Registration (Form 2303).</p>
+
+                <div class="rn-field-row">
+                    <label class="rn-field">Registered name
+                        <input type="text" name="registered_name" maxlength="150"
+                               value="{{ old('registered_name', $setting->registered_name) }}" @disabled(! $canEdit)>
+                    </label>
+
+                    <label class="rn-field">TIN with branch code
+                        <input type="text" name="tin" maxlength="20" placeholder="000-000-000-00000"
+                               value="{{ old('tin', $setting->tin) }}" @disabled(! $canEdit)>
+                    </label>
+                </div>
+                @error('tin') <div class="rn-err">{{ $message }}</div> @enderror
+
+                <label class="rn-field">Registered business address
+                    <input type="text" name="business_address" maxlength="255"
+                           value="{{ old('business_address', $setting->business_address) }}" @disabled(! $canEdit)>
+                </label>
+
+                <label class="rn-field">BIR permit line (Acknowledgment Certificate or PTU number, date issued)
+                    <input type="text" name="invoice_permit" maxlength="200"
+                           value="{{ old('invoice_permit', $setting->invoice_permit) }}" @disabled(! $canEdit)>
+                </label>
+
+                <label class="rn-check">
+                    <input type="hidden" name="vat_registered" value="0">
+                    <input type="checkbox" name="vat_registered" value="1"
+                           @checked(old('vat_registered', $setting->vat_registered)) @disabled(! $canEdit)>
+                    <span>VAT-registered (shows 12% VAT apart on invoices; leave off for non-VAT)</span>
+                </label>
+
                 @if ($canEdit)
                     <div class="rn-head-actions">
                         <button type="submit" class="rn-btn primary">Save settings</button>

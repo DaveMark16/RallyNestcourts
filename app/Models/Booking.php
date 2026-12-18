@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Mail\InvoiceMail;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Mail;
+use Throwable;
 
 class Booking extends Model
 {
@@ -27,6 +30,9 @@ class Booking extends Model
         'hold_expires_at',
         'notes',
         'created_by',
+        'invoice_seq',
+        'buyer_tin',
+        'buyer_address',
     ];
 
     protected function casts(): array
@@ -38,6 +44,7 @@ class Booking extends Model
             'amount' => 'decimal:2',
             'paid_at' => 'datetime',
             'hold_expires_at' => 'datetime',
+            'invoice_seq' => 'integer',
         ];
     }
 
@@ -106,5 +113,50 @@ class Booking extends Model
         } while (static::query()->where('reference', $reference)->exists());
 
         return $reference;
+    }
+
+    /**
+     * Give a paid group the next online invoice number, once. Call this inside
+     * the transaction that holds BookingLock, so two payments cannot take the
+     * same number.
+     *
+     * @param  Collection<int, Booking>  $group
+     * @return bool true when a new number was given
+     */
+    public static function issueInvoice(Collection $group): bool
+    {
+        if ($group->isEmpty() || $group->contains(fn (Booking $one) => $one->invoice_seq)) {
+            return false;
+        }
+
+        $seq = (int) static::query()->max('invoice_seq') + 1;
+
+        static::query()->whereKey($group->modelKeys())->update(['invoice_seq' => $seq]);
+        $group->each(fn (Booking $one) => $one->invoice_seq = $seq);
+
+        return true;
+    }
+
+    /**
+     * Email the invoice to the customer. Call after the payment's transaction
+     * commits. A mail failure is logged and must not undo the payment.
+     */
+    public function emailInvoice(): void
+    {
+        if (! $this->customer_email || ! $this->invoice_seq) {
+            return;
+        }
+
+        try {
+            Mail::to($this->customer_email)->send(new InvoiceMail($this));
+        } catch (Throwable $e) {
+            report($e);
+        }
+    }
+
+    /** Online invoices run in their own series, apart from the counter's S- numbers. */
+    public function invoiceNo(): ?string
+    {
+        return $this->invoice_seq ? 'OI-'.str_pad((string) $this->invoice_seq, 6, '0', STR_PAD_LEFT) : null;
     }
 }

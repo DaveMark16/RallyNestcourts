@@ -33,6 +33,14 @@ class SettingController extends Controller
             'open_hour' => ['required', 'integer', 'min:0', 'max:23'],
             'close_hour' => ['required', 'integer', 'min:1', 'max:24', 'gt:open_hour'],
             'courts' => ['nullable', 'integer', 'min:1', 'max:8'],
+            // Printed on every invoice (BIR RR 7-2024). Blank until the business registers.
+            'registered_name' => ['nullable', 'string', 'max:150'],
+            'tin' => ['nullable', 'string', 'max:20', Setting::TIN_FORMAT],
+            'business_address' => ['nullable', 'string', 'max:255'],
+            'vat_registered' => ['nullable', 'boolean'],
+            'invoice_permit' => ['nullable', 'string', 'max:200'],
+        ], [
+            'tin.regex' => 'Enter the TIN as 000-000-000-00000.',
         ]);
 
         $setting = Setting::current();
@@ -75,6 +83,7 @@ class SettingController extends Controller
 
         $before = $setting->only([
             'court_rate', 'reschedule_fee', 'open_play_fee', 'open_hour', 'close_hour',
+            'registered_name', 'tin', 'business_address', 'vat_registered', 'invoice_permit',
         ]);
 
         $setting->update([
@@ -83,6 +92,11 @@ class SettingController extends Controller
             'open_play_fee' => round((float) $data['open_play_fee'], 2),
             'open_hour' => $openHour,
             'close_hour' => $closeHour,
+            'registered_name' => $data['registered_name'] ?? null,
+            'tin' => $data['tin'] ?? null,
+            'business_address' => $data['business_address'] ?? null,
+            'vat_registered' => (bool) ($data['vat_registered'] ?? false),
+            'invoice_permit' => $data['invoice_permit'] ?? null,
         ]);
 
         $this->setCourtCount($courtCount);
@@ -91,6 +105,7 @@ class SettingController extends Controller
             'before' => $before,
             'after' => $setting->only([
                 'court_rate', 'reschedule_fee', 'open_play_fee', 'open_hour', 'close_hour',
+            'registered_name', 'tin', 'business_address', 'vat_registered', 'invoice_permit',
             ]),
         ]);
 

@@ -32,7 +32,7 @@ class XenditWebhookController extends Controller
         $method = substr(strtolower((string) ($request->input('payment_channel') ?: $request->input('payment_method') ?: 'xendit')), 0, 20);
         $amount = round((float) ($request->input('paid_amount') ?? $request->input('amount', 0)), 2);
 
-        DB::transaction(function () use ($invoiceId, $method, $amount, $availability, $lock) {
+        $paid = DB::transaction(function () use ($invoiceId, $method, $amount, $availability, $lock) {
             $lock->hold();
 
             $payment = Payment::query()
@@ -115,7 +115,12 @@ class XenditWebhookController extends Controller
                     'method' => $method,
                 ]);
             }
+
+            return Booking::issueInvoice($group) ? $booking->refresh() : null;
         });
+
+        // After the commit, so a slow or failed email never undoes the payment.
+        $paid?->emailInvoice();
 
         return response('OK', 200);
     }

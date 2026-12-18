@@ -24,10 +24,22 @@
         </label>
         @error('mobile') <div class="rn-err">{{ $message }}</div> @enderror
 
-        <label class="rn-field">Email (for confirmation and notices)
+        <label class="rn-field">Email (we send your invoice here)
             <input type="email" name="email" value="{{ old('email') }}" maxlength="150" placeholder="you@email.com">
         </label>
         @error('email') <div class="rn-err">{{ $message }}</div> @enderror
+
+        <details class="rn-field" @if (old('buyer_tin') || $errors->has('buyer_tin') || $errors->has('buyer_address')) open @endif>
+            <summary>Need an invoice for your business? (optional)</summary>
+            <label class="rn-field">Business TIN
+                <input type="text" name="buyer_tin" value="{{ old('buyer_tin') }}" maxlength="20" placeholder="000-000-000-00000">
+            </label>
+            @error('buyer_tin') <div class="rn-err">{{ $message }}</div> @enderror
+            <label class="rn-field">Registered business address
+                <input type="text" name="buyer_address" value="{{ old('buyer_address') }}" maxlength="255">
+            </label>
+            @error('buyer_address') <div class="rn-err">{{ $message }}</div> @enderror
+        </details>
 
         <div class="rn-card">
             <h3>Booking summary</h3>

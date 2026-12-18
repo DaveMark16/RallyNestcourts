@@ -37,6 +37,14 @@ return [
 
     'mailers' => [
 
+        // Gmail API over HTTPS (MAIL_MAILER=gmail). Works where SMTP ports are blocked.
+        'gmail' => [
+            'transport' => 'gmail',
+            'client_id' => env('GMAIL_CLIENT_ID'),
+            'client_secret' => env('GMAIL_CLIENT_SECRET'),
+            'refresh_token' => env('GMAIL_REFRESH_TOKEN'),
+        ],
+
         'smtp' => [
             'transport' => 'smtp',
             'scheme' => env('MAIL_SCHEME'),
