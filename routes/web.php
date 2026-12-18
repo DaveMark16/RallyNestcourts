@@ -9,6 +9,7 @@ use App\Http\Controllers\CustomerBookingController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\OpenPlayController;
+use App\Http\Controllers\OpenPlayJoinController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RainController;
@@ -39,6 +40,12 @@ Route::get('/find', [CustomerBookingController::class, 'findForm'])->name('booki
 Route::post('/find', [CustomerBookingController::class, 'find'])->name('booking.find.result')->middleware('throttle:20,1');
 Route::get('/policy', [CustomerBookingController::class, 'policy'])->name('policy');
 Route::get('/join-open-play', [CustomerBookingController::class, 'openPlay'])->name('join-open-play');
+Route::get('/join-open-play/{session}', [OpenPlayJoinController::class, 'form'])->name('open-play.join');
+Route::post('/join-open-play/{session}', [OpenPlayJoinController::class, 'store'])->name('open-play.join.store')->middleware('throttle:5,1');
+Route::get('/join-open-play/pay/{player:reference}', [OpenPlayJoinController::class, 'pay'])->name('open-play.join.pay');
+Route::post('/join-open-play/pay/{player:reference}/checkout', [OpenPlayJoinController::class, 'checkout'])->name('open-play.join.checkout')->middleware('throttle:10,1');
+Route::post('/join-open-play/pay/{player:reference}/gcash', [OpenPlayJoinController::class, 'paySimulated'])->name('open-play.join.gcash')->middleware('throttle:10,1');
+Route::get('/join-open-play/joined/{player:reference}', [OpenPlayJoinController::class, 'done'])->name('open-play.join.done');
 
 // auth.session signs out a user's other browsers once their password changes.
 Route::middleware(['auth', 'auth.session'])->group(function () {

@@ -1,7 +1,7 @@
 <x-customer-layout :title="__('Open play')" :back="route('home')">
     <p class="rn-lead">
-        Drop-in doubles. Pay ₱{{ number_format((float) $setting->open_play_fee) }} per player at the counter,
-        then check in. The queue puts you into games in turn.
+        Drop-in doubles. Join online with a 50% down payment, or pay ₱{{ number_format((float) $setting->open_play_fee) }}
+        per player at the counter. Check in when you arrive and the queue puts you into games in turn.
     </p>
 
     @forelse ($sessions as $session)
@@ -22,6 +22,7 @@
                 <span>Fee per player</span>
                 <span>₱{{ number_format((float) $session->fee, 2) }}</span>
             </div>
+            <a class="rn-btn primary full" href="{{ route('open-play.join', $session) }}">Join this session</a>
         </div>
     @empty
         <div class="rn-card">
@@ -31,7 +32,7 @@
     @endforelse
 
     <div class="rn-stack">
-        <a class="rn-btn primary full" href="{{ route('booking.slots') }}">Book a court</a>
+        <a class="rn-btn full" href="{{ route('booking.slots') }}">Book a court</a>
         <a class="rn-btn full" href="{{ route('home') }}">Back to home</a>
     </div>
 </x-customer-layout>

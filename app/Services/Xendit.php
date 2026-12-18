@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Booking;
+use App\Models\OpenPlayPlayer;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -48,6 +49,38 @@ class Xendit
             $body['customer'] = ['email' => $booking->customer_email];
         }
 
+        return $this->send($body);
+    }
+
+    /**
+     * One invoice for an open play player's down payment.
+     *
+     * @return array{id: string, url: string}
+     */
+    public function createOpenPlayInvoice(OpenPlayPlayer $player): array
+    {
+        $session = $player->session;
+        $body = [
+            'external_id' => $player->reference.'-'.Str::lower(Str::random(6)),
+            'amount' => Booking::downPaymentFor($player->amount),
+            'currency' => 'PHP',
+            'description' => '50% non-refundable down payment, RallyNest open play '.$player->reference.' · '
+                .$session->session_date->format('D j M').' '.hour_label($session->start_hour),
+            'invoice_duration' => 1800,
+            'success_redirect_url' => route('open-play.join.pay', $player->reference),
+            'failure_redirect_url' => route('open-play.join.pay', $player->reference),
+        ];
+
+        if ($player->email) {
+            $body['customer'] = ['email' => $player->email];
+        }
+
+        return $this->send($body);
+    }
+
+    /** @return array{id: string, url: string} */
+    private function send(array $body): array
+    {
         // Empty means every channel switched on in the Xendit dashboard.
         if ($methods = config('services.xendit.methods')) {
             $body['payment_methods'] = $methods;

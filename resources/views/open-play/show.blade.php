@@ -117,7 +117,13 @@
                 <div class="rn-checkin-row">
                     <div>
                         <b>{{ $player->name }}</b>
-                        <span class="rn-note">{{ 'OP-'.str_pad((string) $player->id, 4, '0', STR_PAD_LEFT) }} · to pay</span>
+                        <span class="rn-note">
+                            @if ($player->down_payment !== null)
+                                {{ $player->reference }} · online, ₱{{ number_format((float) $player->down_payment, 2) }} down paid · ₱{{ number_format($player->balanceDue(), 2) }} to pay
+                            @else
+                                {{ 'OP-'.str_pad((string) $player->id, 4, '0', STR_PAD_LEFT) }} · to pay
+                            @endif
+                        </span>
                     </div>
 
                     <form method="POST" action="{{ route('open-play.players.charge', [$session, $player]) }}">

@@ -139,7 +139,10 @@ class OpenPlayController extends Controller
             ->all();
 
         // Cancelled players left the session, so they are not in the line.
-        $players = $session->players->where('status', '!=', 'cancelled');
+        // Online sign-ups appear once their down payment is in.
+        $players = $session->players
+            ->where('status', '!=', 'cancelled')
+            ->reject(fn (OpenPlayPlayer $player) => $player->awaitingOnlinePayment());
 
         // A player joins the line after the fee is paid at the desk.
         $queuedPlayers = $players
@@ -349,7 +352,7 @@ class OpenPlayController extends Controller
             abort(404);
         }
 
-        if ($player->status !== 'pending') {
+        if ($player->status !== 'pending' || $player->awaitingOnlinePayment()) {
             return back()->withErrors(['player' => $player->name.' has nothing to pay.']);
         }
 
@@ -365,9 +368,10 @@ class OpenPlayController extends Controller
             'item_id' => null,
             'booking_id' => null,
             'player_id' => $player->id,
-            'description' => 'Open play · '.$player->name.' · '.$session->session_date->format('j M'),
+            'description' => ($player->down_payment !== null ? 'Open play balance · ' : 'Open play · ')
+                .$player->name.' · '.$session->session_date->format('j M'),
             'quantity' => 1,
-            'unit_price' => (float) $session->fee,
+            'unit_price' => $player->balanceDue(),
         ];
         session(['pos_cart' => $cart]);
 

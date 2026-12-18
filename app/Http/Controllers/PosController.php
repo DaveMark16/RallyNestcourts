@@ -309,7 +309,10 @@ class PosController extends Controller
                     continue;
                 }
 
-                $unit = round((float) ($line['unit_price'] ?? $player->amount), 2);
+                // An online player already paid a down payment, so only the balance is due.
+                $unit = $player->down_payment !== null
+                    ? $player->balanceDue()
+                    : round((float) ($line['unit_price'] ?? $player->amount), 2);
 
                 $lines[] = [
                     'kind' => 'open_play_fee',
