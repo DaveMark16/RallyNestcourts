@@ -45,3 +45,16 @@ services:
         sync: false
       - key: XENDIT_PAYMENT_METHODS
         sync: false
+      # Invoices go out through the Gmail API (Render free blocks SMTP ports).
+      - key: MAIL_MAILER
+        value: gmail
+      - key: MAIL_FROM_ADDRESS
+        sync: false
+      - key: MAIL_FROM_NAME
+        value: RallyNest Courts
+      - key: GMAIL_CLIENT_ID
+        sync: false
+      - key: GMAIL_CLIENT_SECRET
+        sync: false
+      - key: GMAIL_REFRESH_TOKEN
+        sync: false

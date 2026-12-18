@@ -299,7 +299,8 @@ class CustomerBookingController extends Controller
 
         abort_unless(config('services.payments.simulate'), 404);
 
-        $paid = DB::transaction(function () use ($booking, $method, $providerReference) {
+        $issued = false;
+        $paid = DB::transaction(function () use ($booking, $method, $providerReference, &$issued) {
             // The invoice number below must not be taken twice.
             app(BookingLock::class)->hold();
             $group = $booking->group(lock: true);
@@ -337,7 +338,7 @@ class CustomerBookingController extends Controller
                 'paid_at' => now(),
             ]);
 
-            Booking::issueInvoice($group);
+            $issued = Booking::issueInvoice($group);
 
             return true;
         });
@@ -346,6 +347,10 @@ class CustomerBookingController extends Controller
             return redirect()
                 ->route('booking.slots', ['date' => $booking->booking_date->toDateString()])
                 ->withErrors(['slot' => 'Your 15-minute hold ended before payment. Please book the slot again.']);
+        }
+
+        if ($issued) {
+            $booking->refresh()->emailInvoice();
         }
 
         return redirect()->route('booking.confirmed', $booking->reference);

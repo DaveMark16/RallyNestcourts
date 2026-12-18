@@ -58,7 +58,7 @@
         <a class="rn-btn full" href="{{ route('home') }}">Back to home</a>
     </div>
 
-    @if ($booking->customer_email)
-        <p class="rn-note rn-center">A copy was sent to {{ $booking->customer_email }}.</p>
+    @if ($booking->customer_email && $booking->invoiceNo())
+        <p class="rn-note rn-center">The invoice was emailed to {{ $booking->customer_email }}.</p>
     @endif
 </x-customer-layout>

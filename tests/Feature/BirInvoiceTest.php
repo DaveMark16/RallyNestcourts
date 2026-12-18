@@ -89,3 +89,63 @@ it('flags the invoice as not a BIR invoice until the TIN is set', function () {
 
     $this->get(route('booking.confirmed', $booking->reference))->assertSee('Not a BIR invoice yet');
 });
+
+it('emails the invoice once after payment, and only with an email', function () {
+    Illuminate\Support\Facades\Mail::fake();
+
+    ($this->book)(['email' => 'maria@email.com']);
+    $booking = Booking::query()->latest('id')->first();
+    $this->post(route('booking.pay.confirm', $booking->reference));
+    $this->post(route('booking.pay.confirm', $booking->reference));
+
+    Illuminate\Support\Facades\Mail::assertSent(App\Mail\InvoiceMail::class, 1);
+    Illuminate\Support\Facades\Mail::assertSent(App\Mail\InvoiceMail::class,
+        fn ($mail) => $mail->hasTo('maria@email.com') && str_contains($mail->render(), 'OI-000001')
+            && str_contains($mail->render(), 'THIS DOCUMENT IS NOT VALID FOR CLAIM OF INPUT TAX.'));
+
+    $this->flushSession();
+    ($this->book)(['slots' => $this->court->id.'-12', 'mobile' => '09181234567']);
+    $this->post(route('booking.pay.confirm', Booking::query()->latest('id')->first()->reference));
+    Illuminate\Support\Facades\Mail::assertSent(App\Mail\InvoiceMail::class, 1);
+});
+
+it('emails the invoice when Xendit confirms the payment', function () {
+    Illuminate\Support\Facades\Mail::fake();
+    config(['services.xendit.secret_key' => 'xnd_development_example', 'services.xendit.callback_token' => 'cb']);
+
+    $booking = Booking::create(['reference' => 'RN-CCCCCC', 'customer_name' => 'Maria', 'customer_email' => 'maria@email.com',
+        'court_id' => $this->court->id, 'booking_date' => today()->addDay(), 'start_hour' => 10, 'hours' => 1,
+        'source' => 'online', 'status' => 'pending', 'amount' => 300, 'hold_expires_at' => now()->addMinutes(15)]);
+    Payment::create(['booking_id' => $booking->id, 'provider' => 'xendit', 'amount' => 300, 'status' => 'pending', 'provider_reference' => 'inv_7']);
+
+    $callback = ['id' => 'inv_7', 'status' => 'PAID', 'paid_amount' => 300, 'payment_channel' => 'GCASH'];
+    $this->postJson(route('webhooks.xendit'), $callback, ['x-callback-token' => 'cb'])->assertOk();
+    $this->postJson(route('webhooks.xendit'), ['status' => 'SETTLED'] + $callback, ['x-callback-token' => 'cb'])->assertOk();
+
+    Illuminate\Support\Facades\Mail::assertSent(App\Mail\InvoiceMail::class, 1);
+});
+
+it('sends through the Gmail API and keeps the payment when Gmail fails', function () {
+    config(['mail.default' => 'gmail', 'mail.mailers.gmail.client_id' => 'id', 'mail.mailers.gmail.client_secret' => 'secret',
+        'mail.mailers.gmail.refresh_token' => 'refresh']);
+    Illuminate\Support\Facades\Cache::forget('gmail-api-token');
+    Illuminate\Support\Facades\Http::fake([
+        'oauth2.googleapis.com/*' => Illuminate\Support\Facades\Http::response(['access_token' => 'tok']),
+        'gmail.googleapis.com/*' => Illuminate\Support\Facades\Http::sequence()->push(['id' => 'm1'])->push('down', 500),
+    ]);
+
+    ($this->book)(['email' => 'maria@email.com']);
+    $this->post(route('booking.pay.confirm', Booking::query()->latest('id')->first()->reference));
+
+    Illuminate\Support\Facades\Http::assertSent(fn ($request) => $request->url() === 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send'
+        && $request->hasHeader('Authorization', 'Bearer tok')
+        && str_contains(base64_decode(strtr($request['raw'], '-_', '+/')), 'maria@email.com'));
+
+    // Second payment: Gmail answers 500, but the booking is still paid.
+    $this->flushSession();
+    ($this->book)(['slots' => $this->court->id.'-12', 'mobile' => '09181234567', 'email' => 'juan@email.com']);
+    $second = Booking::query()->latest('id')->first();
+    $this->post(route('booking.pay.confirm', $second->reference))->assertRedirect(route('booking.confirmed', $second->reference));
+
+    expect($second->refresh()->status)->toBe('paid');
+});

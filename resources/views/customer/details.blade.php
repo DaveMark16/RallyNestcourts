@@ -24,7 +24,7 @@
         </label>
         @error('mobile') <div class="rn-err">{{ $message }}</div> @enderror
 
-        <label class="rn-field">Email (for confirmation and notices)
+        <label class="rn-field">Email (we send your invoice here)
             <input type="email" name="email" value="{{ old('email') }}" maxlength="150" placeholder="you@email.com">
         </label>
         @error('email') <div class="rn-err">{{ $message }}</div> @enderror
