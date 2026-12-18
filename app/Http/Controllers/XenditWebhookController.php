@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\Booking;
+use App\Models\OpenPlayPlayer;
 use App\Models\Payment;
 use App\Services\Availability;
 use App\Services\BookingLock;
@@ -40,6 +41,12 @@ class XenditWebhookController extends Controller
                 ->where('provider_reference', $invoiceId)
                 ->lockForUpdate()
                 ->first();
+
+            if ($payment && $payment->status !== 'paid' && $payment->open_play_player_id) {
+                self::openPlayPaid($payment, $invoiceId, $method, $amount);
+
+                return;
+            }
 
             // Unknown invoice, or a repeat delivery (PAID then SETTLED) we already handled.
             if (! $payment || $payment->status === 'paid' || ! $payment->booking_id) {
@@ -124,5 +131,35 @@ class XenditWebhookController extends Controller
         $paid?->emailInvoice();
 
         return response('OK', 200);
+    }
+
+    /** An open play down payment. The place is kept even if the hold ran out, unless the player was cancelled. */
+    private static function openPlayPaid(Payment $payment, string $invoiceId, string $method, float $amount): void
+    {
+        $player = OpenPlayPlayer::query()->whereKey($payment->open_play_player_id)->lockForUpdate()->first();
+
+        if ($amount > 0 && $amount < round((float) $payment->amount, 2)) {
+            AuditLog::record('openplay.payment_short', $player ?? $payment, [
+                'invoice' => $invoiceId, 'amount' => $amount, 'expected' => (float) $payment->amount,
+                'note' => 'Paid less than the down payment. Check this invoice in Xendit.',
+            ]);
+
+            return;
+        }
+
+        $payment->update(['status' => 'paid', 'method' => $method, 'amount' => $amount ?: $payment->amount, 'paid_at' => now()]);
+
+        if (! $player || $player->down_payment !== null || $player->session?->status !== 'open') {
+            AuditLog::record('openplay.payment_conflict', $player ?? $payment, [
+                'invoice' => $invoiceId, 'amount' => $amount,
+                'note' => 'Paid for a closed session or twice. Refund this payment in Xendit.',
+            ]);
+
+            return;
+        }
+
+        // A late payment after the hold expired still keeps the place.
+        $player->status = 'pending';
+        OpenPlayJoinController::markDownPaid($player, $method);
     }
 }

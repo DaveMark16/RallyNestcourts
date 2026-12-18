@@ -19,6 +19,9 @@ class OpenPlayPlayer extends Model
         'checked_in_at',
         'queue_position',
         'games_played',
+        'reference',
+        'down_payment',
+        'hold_expires_at',
     ];
 
     protected function casts(): array
@@ -28,11 +31,29 @@ class OpenPlayPlayer extends Model
             'checked_in_at' => 'datetime',
             'queue_position' => 'integer',
             'games_played' => 'integer',
+            'down_payment' => 'decimal:2',
+            'hold_expires_at' => 'datetime',
         ];
     }
 
     public function session(): BelongsTo
     {
         return $this->belongsTo(OpenPlaySession::class, 'open_play_session_id');
+    }
+
+    /** Joined online and has not paid the down payment yet: not in the staff list. */
+    public function awaitingOnlinePayment(): bool
+    {
+        return $this->source === 'online' && $this->down_payment === null;
+    }
+
+    /** What is left to pay at the counter. */
+    public function balanceDue(): float
+    {
+        if ($this->status !== 'pending') {
+            return 0.0;
+        }
+
+        return round((float) $this->amount - (float) ($this->down_payment ?? 0), 2);
     }
 }
